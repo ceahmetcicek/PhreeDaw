@@ -1,0 +1,24 @@
+build/
+build-*/
+.deps/
+out/
+*.wav
+*.phd
+# The golden render fixture is test data, not a user project.
+!tests/projects/golden.phd
+.vs/
+.vscode/
+*.user
+CMakeUserPresets.json
+*.lnk
+
+# Local build tooling and headers for the Linux cloud workspace.
+.tools/
+.sysroot/
+
+# Archived leftovers (safe to delete any time). See archive/README.md.
+archive/
+
+# Local tool configuration (not part of the repository)
+AGENTS.md
+.freebuff/

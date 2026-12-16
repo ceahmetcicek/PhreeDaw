@@ -1,0 +1,340 @@
+{
+  "schemaVersion": 25,
+  "tempo": 120,
+  "sampleRate": 48000,
+  "masterGainDb": 0,
+  "loop": { "enabled": false, "start": 0, "end": 0 },
+  "timeSignature": { "numerator": 4, "denominator": 4 },
+  "tracks": [
+    {
+      "id": 1,
+      "name": "Kick",
+      "instrument": "kick",
+      "gainDb": 0,
+      "pan": 0,
+      "mute": false,
+      "solo": false,
+      "kind": "normal",
+      "output": 0,
+      "sends": [],
+      "automation": [],
+      "inserts": [],
+      "strip": {
+        "eq": { "on": false, "state": "" },
+        "comp": { "on": false, "state": "" }
+      },
+      "midiCC": [],
+      "clips": [
+        {
+          "id": 1,
+          "content": { "kind": "pattern", "id": 100 },
+          "placement": { "start": 0, "length": 96000, "offset": 0 },
+          "loop": { "enabled": false, "start": 0, "end": 0 },
+          "mix": { "gainDb": 0, "fadeIn": 0, "fadeOut": 0 },
+          "warp": { "enabled": false, "originalBpm": 120, "transpose": 0, "stretch": 1, "markers": [] }
+        },
+        {
+          "id": 2,
+          "content": { "kind": "pattern", "id": 101 },
+          "placement": { "start": 96000, "length": 96000, "offset": 0 },
+          "loop": { "enabled": false, "start": 0, "end": 0 },
+          "mix": { "gainDb": 0, "fadeIn": 0, "fadeOut": 0 },
+          "warp": { "enabled": false, "originalBpm": 120, "transpose": 0, "stretch": 1, "markers": [] }
+        },
+        {
+          "id": 3,
+          "content": { "kind": "pattern", "id": 102 },
+          "placement": { "start": 192000, "length": 96000, "offset": 0 },
+          "loop": { "enabled": false, "start": 0, "end": 0 },
+          "mix": { "gainDb": 0, "fadeIn": 0, "fadeOut": 0 },
+          "warp": { "enabled": false, "originalBpm": 120, "transpose": 0, "stretch": 1, "markers": [] }
+        },
+        {
+          "id": 4,
+          "content": { "kind": "pattern", "id": 103 },
+          "placement": { "start": 288000, "length": 96000, "offset": 0 },
+          "loop": { "enabled": false, "start": 0, "end": 0 },
+          "mix": { "gainDb": 0, "fadeIn": 0, "fadeOut": 0 },
+          "warp": { "enabled": false, "originalBpm": 120, "transpose": 0, "stretch": 1, "markers": [] }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Snare",
+      "instrument": "snare",
+      "gainDb": 0,
+      "pan": 0,
+      "mute": false,
+      "solo": false,
+      "kind": "normal",
+      "output": 0,
+      "sends": [],
+      "automation": [],
+      "inserts": [],
+      "strip": {
+        "eq": { "on": false, "state": "" },
+        "comp": { "on": false, "state": "" }
+      },
+      "midiCC": [],
+      "clips": [
+        {
+          "id": 5,
+          "content": { "kind": "pattern", "id": 110 },
+          "placement": { "start": 0, "length": 96000, "offset": 0 },
+          "loop": { "enabled": false, "start": 0, "end": 0 },
+          "mix": { "gainDb": 0, "fadeIn": 0, "fadeOut": 0 },
+          "warp": { "enabled": false, "originalBpm": 120, "transpose": 0, "stretch": 1, "markers": [] }
+        },
+        {
+          "id": 6,
+          "content": { "kind": "pattern", "id": 111 },
+          "placement": { "start": 96000, "length": 96000, "offset": 0 },
+          "loop": { "enabled": false, "start": 0, "end": 0 },
+          "mix": { "gainDb": 0, "fadeIn": 0, "fadeOut": 0 },
+          "warp": { "enabled": false, "originalBpm": 120, "transpose": 0, "stretch": 1, "markers": [] }
+        },
+        {
+          "id": 7,
+          "content": { "kind": "pattern", "id": 112 },
+          "placement": { "start": 192000, "length": 96000, "offset": 0 },
+          "loop": { "enabled": false, "start": 0, "end": 0 },
+          "mix": { "gainDb": 0, "fadeIn": 0, "fadeOut": 0 },
+          "warp": { "enabled": false, "originalBpm": 120, "transpose": 0, "stretch": 1, "markers": [] }
+        },
+        {
+          "id": 8,
+          "content": { "kind": "pattern", "id": 113 },
+          "placement": { "start": 288000, "length": 96000, "offset": 0 },
+          "loop": { "enabled": false, "start": 0, "end": 0 },
+          "mix": { "gainDb": 0, "fadeIn": 0, "fadeOut": 0 },
+          "warp": { "enabled": false, "originalBpm": 120, "transpose": 0, "stretch": 1, "markers": [] }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Hat",
+      "instrument": "hat",
+      "gainDb": 0,
+      "pan": 0,
+      "mute": false,
+      "solo": false,
+      "kind": "normal",
+      "output": 0,
+      "sends": [],
+      "automation": [],
+      "inserts": [],
+      "strip": {
+        "eq": { "on": false, "state": "" },
+        "comp": { "on": false, "state": "" }
+      },
+      "midiCC": [],
+      "clips": [
+        {
+          "id": 9,
+          "content": { "kind": "pattern", "id": 120 },
+          "placement": { "start": 0, "length": 96000, "offset": 0 },
+          "loop": { "enabled": false, "start": 0, "end": 0 },
+          "mix": { "gainDb": 0, "fadeIn": 0, "fadeOut": 0 },
+          "warp": { "enabled": false, "originalBpm": 120, "transpose": 0, "stretch": 1, "markers": [] }
+        },
+        {
+          "id": 10,
+          "content": { "kind": "pattern", "id": 121 },
+          "placement": { "start": 96000, "length": 96000, "offset": 0 },
+          "loop": { "enabled": false, "start": 0, "end": 0 },
+          "mix": { "gainDb": 0, "fadeIn": 0, "fadeOut": 0 },
+          "warp": { "enabled": false, "originalBpm": 120, "transpose": 0, "stretch": 1, "markers": [] }
+        },
+        {
+          "id": 11,
+          "content": { "kind": "pattern", "id": 122 },
+          "placement": { "start": 192000, "length": 96000, "offset": 0 },
+          "loop": { "enabled": false, "start": 0, "end": 0 },
+          "mix": { "gainDb": 0, "fadeIn": 0, "fadeOut": 0 },
+          "warp": { "enabled": false, "originalBpm": 120, "transpose": 0, "stretch": 1, "markers": [] }
+        },
+        {
+          "id": 12,
+          "content": { "kind": "pattern", "id": 123 },
+          "placement": { "start": 288000, "length": 96000, "offset": 0 },
+          "loop": { "enabled": false, "start": 0, "end": 0 },
+          "mix": { "gainDb": 0, "fadeIn": 0, "fadeOut": 0 },
+          "warp": { "enabled": false, "originalBpm": 120, "transpose": 0, "stretch": 1, "markers": [] }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Bass",
+      "instrument": "bass",
+      "gainDb": 0,
+      "pan": 0,
+      "mute": false,
+      "solo": false,
+      "kind": "normal",
+      "output": 0,
+      "sends": [],
+      "automation": [],
+      "inserts": [],
+      "strip": {
+        "eq": { "on": false, "state": "" },
+        "comp": { "on": false, "state": "" }
+      },
+      "midiCC": [],
+      "clips": [
+        {
+          "id": 13,
+          "content": { "kind": "pattern", "id": 130 },
+          "placement": { "start": 0, "length": 96000, "offset": 0 },
+          "loop": { "enabled": false, "start": 0, "end": 0 },
+          "mix": { "gainDb": 0, "fadeIn": 0, "fadeOut": 0 },
+          "warp": { "enabled": false, "originalBpm": 120, "transpose": 0, "stretch": 1, "markers": [] }
+        },
+        {
+          "id": 14,
+          "content": { "kind": "pattern", "id": 131 },
+          "placement": { "start": 96000, "length": 96000, "offset": 0 },
+          "loop": { "enabled": false, "start": 0, "end": 0 },
+          "mix": { "gainDb": 0, "fadeIn": 0, "fadeOut": 0 },
+          "warp": { "enabled": false, "originalBpm": 120, "transpose": 0, "stretch": 1, "markers": [] }
+        },
+        {
+          "id": 15,
+          "content": { "kind": "pattern", "id": 132 },
+          "placement": { "start": 192000, "length": 96000, "offset": 0 },
+          "loop": { "enabled": false, "start": 0, "end": 0 },
+          "mix": { "gainDb": 0, "fadeIn": 0, "fadeOut": 0 },
+          "warp": { "enabled": false, "originalBpm": 120, "transpose": 0, "stretch": 1, "markers": [] }
+        },
+        {
+          "id": 16,
+          "content": { "kind": "pattern", "id": 133 },
+          "placement": { "start": 288000, "length": 96000, "offset": 0 },
+          "loop": { "enabled": false, "start": 0, "end": 0 },
+          "mix": { "gainDb": 0, "fadeIn": 0, "fadeOut": 0 },
+          "warp": { "enabled": false, "originalBpm": 120, "transpose": 0, "stretch": 1, "markers": [] }
+        }
+      ]
+    }
+  ],
+  "snapshots": [],
+  "patterns": [
+    { "id": 100, "lengthBeats": 4, "notes": [
+      [0, 0.25, 36, 1],
+      [1, 0.25, 36, 0.85],
+      [2, 0.25, 36, 1],
+      [3, 0.25, 36, 0.85]
+    ] },
+    { "id": 101, "lengthBeats": 4, "notes": [
+      [0, 0.25, 36, 1],
+      [2.5, 0.25, 36, 0.9]
+    ] },
+    { "id": 102, "lengthBeats": 4, "notes": [
+      [0, 0.25, 36, 1],
+      [0.75, 0.25, 36, 0.65],
+      [2, 0.25, 36, 0.9],
+      [2.75, 0.25, 36, 0.7]
+    ] },
+    { "id": 103, "lengthBeats": 4, "notes": [
+      [0, 0.25, 36, 1],
+      [1, 0.25, 36, 0.8],
+      [2, 0.25, 36, 1],
+      [3, 0.25, 36, 0.8]
+    ] },
+    { "id": 110, "lengthBeats": 4, "notes": [
+      [1, 0.25, 38, 1],
+      [3, 0.25, 38, 1]
+    ] },
+    { "id": 111, "lengthBeats": 4, "notes": [
+      [1, 0.25, 38, 1],
+      [3, 0.25, 38, 1]
+    ] },
+    { "id": 112, "lengthBeats": 4, "notes": [
+      [1, 0.25, 38, 1],
+      [3, 0.25, 38, 1],
+      [3.25, 0.25, 38, 0.45]
+    ] },
+    { "id": 113, "lengthBeats": 4, "notes": [
+      [1, 0.25, 38, 0.9],
+      [2, 0.25, 38, 0.5],
+      [3, 0.25, 38, 1],
+      [3.75, 0.25, 38, 0.45]
+    ] },
+    { "id": 120, "lengthBeats": 4, "notes": [
+      [0, 0.25, 42, 0.85],
+      [0.5, 0.25, 42, 0.5],
+      [1, 0.25, 42, 0.8],
+      [1.5, 0.25, 42, 0.5],
+      [2, 0.25, 42, 0.85],
+      [2.5, 0.25, 42, 0.5],
+      [3, 0.25, 42, 0.8],
+      [3.5, 0.25, 42, 0.5]
+    ] },
+    { "id": 121, "lengthBeats": 4, "notes": [
+      [0.5, 0.25, 42, 0.7],
+      [1.5, 0.25, 42, 0.7],
+      [2.5, 0.25, 42, 0.7],
+      [3.5, 0.25, 42, 0.7]
+    ] },
+    { "id": 122, "lengthBeats": 4, "notes": [
+      [0, 0.25, 42, 0.75],
+      [0.25, 0.25, 42, 0.35],
+      [0.5, 0.25, 42, 0.6],
+      [0.75, 0.25, 42, 0.35],
+      [1, 0.25, 42, 0.7],
+      [1.5, 0.25, 42, 0.6],
+      [2, 0.25, 42, 0.75],
+      [2.25, 0.25, 42, 0.35],
+      [2.5, 0.25, 42, 0.6],
+      [3, 0.25, 42, 0.7],
+      [3.5, 0.25, 42, 0.55]
+    ] },
+    { "id": 123, "lengthBeats": 4, "notes": [
+      [0, 0.25, 42, 0.7],
+      [0.25, 0.25, 42, 0.4],
+      [0.5, 0.25, 42, 0.6],
+      [0.75, 0.25, 42, 0.4],
+      [1, 0.25, 42, 0.7],
+      [1.25, 0.25, 42, 0.4],
+      [1.5, 0.25, 42, 0.6],
+      [1.75, 0.25, 42, 0.4],
+      [2, 0.25, 42, 0.7],
+      [2.25, 0.25, 42, 0.4],
+      [2.5, 0.25, 42, 0.6],
+      [2.75, 0.25, 42, 0.4],
+      [3, 0.25, 42, 0.7],
+      [3.25, 0.25, 42, 0.4],
+      [3.5, 0.25, 42, 0.6],
+      [3.75, 0.25, 42, 0.4]
+    ] },
+    { "id": 130, "lengthBeats": 4, "notes": [
+      [0, 0.25, 40, 1],
+      [1.5, 0.25, 45, 0.7],
+      [2, 0.25, 47, 0.8],
+      [3.5, 0.25, 50, 0.7]
+    ] },
+    { "id": 131, "lengthBeats": 4, "notes": [
+      [0, 0.25, 40, 1],
+      [2, 0.25, 43, 0.75],
+      [3, 0.25, 45, 0.8]
+    ] },
+    { "id": 132, "lengthBeats": 4, "notes": [
+      [0, 0.25, 40, 1],
+      [1.25, 0.25, 47, 0.7],
+      [2.5, 0.25, 43, 0.8],
+      [3.25, 0.25, 50, 0.65]
+    ] },
+    { "id": 133, "lengthBeats": 4, "notes": [
+      [0, 0.25, 40, 1],
+      [0.5, 0.25, 52, 0.8],
+      [1, 0.25, 50, 0.7],
+      [2.5, 0.25, 47, 0.8],
+      [3, 0.25, 45, 0.7],
+      [3.5, 0.25, 47, 0.6]
+    ] }
+  ],
+  "audioFiles": [],
+  "markers": []
+}
