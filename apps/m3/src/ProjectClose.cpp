@@ -16,8 +16,17 @@ ClosePromptChoice closePromptChoice (int alertResult) noexcept
 bool hasUnsavedChanges (const std::string& current, const SaveBaseline& baseline)
 {
     // No explicit save yet: whatever autosave wrote is not a document the user
-    // asked to keep, so the project counts as unsaved.
-    return ! baseline.valid || current != baseline.bytes;
+    // asked to keep, so the project counts as unsaved, unless it is still the
+    // fresh project nobody touched.
+    if (! baseline.valid)
+        return ! isUntouchedFreshProject (current, baseline);
+
+    return current != baseline.bytes;
+}
+
+bool isUntouchedFreshProject (const std::string& current, const SaveBaseline& baseline)
+{
+    return ! baseline.valid && ! baseline.fresh.empty() && current == baseline.fresh;
 }
 
 bool restoreSavedBaseline (const juce::File& projectFile, const std::string& baselineBytes,

@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A launch no longer leaves an empty `UntitledN` folder in
+  `Documents\PhreeDaw\Projects`, in the window or in the headless modes
+  (`--export-mix`, `--ui-snapshot`, `--render-*`). The write check at startup
+  no longer creates the project folder, and an untouched new project is not
+  autosaved; the folder appears with the first write (an edit's autosave,
+  Save, Save As).
+- File > Open Last Project offers the project that was open when PhreeDaw
+  started, also after the new untitled project's first autosave. It used to
+  be greyed out because that autosave made the open project "the last one".
+- A new, untouched untitled project has no `*` in the title and closes, or
+  gives way to Open and New, without a Save / Don't Save / Cancel prompt. Any
+  edit makes it unsaved as before.
+
 ## 0.2.0 — 18 December 2026
 
 The first public release: the source is on GitHub since 16 December 2026, as

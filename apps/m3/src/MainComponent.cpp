@@ -162,25 +162,11 @@ namespace
         return name;
     }
 
-    /// Can this process actually write into `folder`? Asks by writing.
-    ///
-    /// juce::File::hasWriteAccess only evaluates the DACL, and AccessCheck
-    /// knows nothing about mandatory integrity: a low-integrity process is
-    /// told a folder is writable and then every write fails with
-    /// ACCESS_DENIED. A one-byte probe is the only answer that matches what
-    /// the next save will do.
+    /// Can this process actually write into `folder`? See canWriteInto
+    /// (SessionSave): a probe write, and no folder is created by asking.
     bool canWriteToFolder (const juce::File& folder)
     {
-        if (! folder.isDirectory() && ! folder.createDirectory())
-            return false;
-
-        const auto probe = folder.getNonexistentChildFile ("phree-write-probe", ".tmp", false);
-
-        if (! probe.replaceWithText ("x"))
-            return false;
-
-        probe.deleteFile();
-        return true;
+        return canWriteInto (folder);
     }
 
     /// The custom impulse response of a CONVOLVE insert, or an empty string
@@ -1505,7 +1491,10 @@ MainComponent::MainComponent()
     };
 
     {
-        // Every launch starts a new project; FILE > Open Last Project goes back.
+        // Every launch starts a new project; FILE > Open Last Project goes back
+        // to the one that was open before. Read it now: the new project's
+        // first autosave rewrites last-project.txt.
+        lastProjectAtLaunch_ = lastProjectFile();
         projectFile_ = newUntitledProjectFile();
     }
 
@@ -1565,12 +1554,20 @@ MainComponent::MainComponent()
     setSize (1240, 820);
 
     // A project loaded from disk is what an explicit open gives: its baseline
-    // is the file as it stands. A fresh untitled bundle has none, so it counts
-    // as unsaved until the user saves it somewhere.
+    // is the file as it stands. A fresh untitled bundle has none; it is
+    // unsaved from its first edit until the user saves it somewhere.
     if (loadedSession)
+    {
         takeBaseline();
+    }
     else
+    {
+        // Nothing to save until the first edit: an untouched new project has
+        // no asterisk and closes without a prompt.
+        savedBaseline_ = {};
+        savedBaseline_.fresh = model::serialise (session_.project);
         refreshTitleDirty();
+    }
 }
 
 MainComponent::~MainComponent()
@@ -1860,7 +1857,15 @@ bool MainComponent::saveSession()
     (void) capturePluginStates();
 
     const auto file = sessionFile();
-    const auto saved = saveProjectJson (file, juce::String (model::serialise (session_.project)));
+    const auto json = model::serialise (session_.project);
+
+    // An untouched new project that was never written has nothing to
+    // protect: writing it would leave an UntitledN folder behind and make it
+    // "the last project". The first edit writes it as before.
+    if (! file.existsAsFile() && isUntouchedFreshProject (json, savedBaseline_))
+        return true;
+
+    const auto saved = saveProjectJson (file, juce::String (json));
 
     // An untitled project becomes "the last project" once it exists on disk.
     if (saved.succeeded() && file != lastProjectFile())
@@ -7973,11 +7978,11 @@ void MainComponent::showFileMenu()
     menu.addSubMenu (TRANS ("New from Template"), fromTemplate);
     menu.addItem (2, TRANS ("Open..."));
 
-    const auto lastProject = lastProjectFile();
+    const auto lastProject = openLastProjectTarget (lastProjectAtLaunch_, lastProjectFile(), sessionFile());
     menu.addItem (13, TRANS ("Open Last Project")
                           + (lastProject.existsAsFile() ? "  (" + lastProject.getFileName() + ")"
                                                         : juce::String()),
-                  lastProject.existsAsFile() && lastProject != sessionFile());
+                  lastProject.existsAsFile());
     addMenuItem (menu, 15, TRANS ("Save"), "Ctrl+S");
     menu.addItem (3, TRANS ("Save As..."));
     menu.addItem (14, TRANS ("Collect All and Save"));
@@ -8126,7 +8131,7 @@ void MainComponent::showFileMenu()
                                 confirmLeaveProject ([this]
                                 {
                                     flushSession();
-                                    openProjectFile (lastProjectFile());
+                                    openProjectFile (openLastProjectTarget (lastProjectAtLaunch_, lastProjectFile(), sessionFile()));
                                 });
                             else if (result == 15) saveProject();
                             else if (result == 3) saveProjectAs();
@@ -10259,7 +10264,15 @@ void MainComponent::applyDeviceConfig()
         maxBlock_ = block;
         instruments_.reset();   // built-in sounds are rendered at the rate
         pluginRack_.setAudioConfig (sampleRate_, maxBlock_);
+
+        // Following the device rate is not an edit: an untouched new project
+        // stays untouched.
+        const bool untouched = isUntouchedFreshProject (model::serialise (session_.project),
+                                                        savedBaseline_);
         convertToDeviceRate (session_.project);
+
+        if (untouched)
+            savedBaseline_.fresh = model::serialise (session_.project);
 
         rebuildArrangement();
         (void) saveSession();

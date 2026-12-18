@@ -57,4 +57,40 @@ SaveOutcome saveProjectJson (const juce::File& target, const juce::String& json)
     return {};
 }
 
+bool canWriteInto (const juce::File& folder)
+{
+    auto existing = folder;
+
+    while (existing != juce::File() && ! existing.isDirectory())
+    {
+        const auto parent = existing.getParentDirectory();
+
+        if (parent == existing)   // a drive root that is not there
+            return false;
+
+        existing = parent;
+    }
+
+    if (existing == juce::File())
+        return false;
+
+    const auto probe = existing.getNonexistentChildFile ("phree-write-probe", ".tmp", false);
+
+    if (! probe.replaceWithText ("x"))
+        return false;
+
+    (void) probe.deleteFile();
+    return true;
+}
+
+juce::File openLastProjectTarget (const juce::File& atLaunch, const juce::File& recorded,
+                                  const juce::File& current)
+{
+    for (const auto& candidate : { atLaunch, recorded })
+        if (candidate != juce::File() && candidate != current && candidate.existsAsFile())
+            return candidate;
+
+    return {};
+}
+
 } // namespace phree::m3

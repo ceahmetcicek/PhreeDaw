@@ -11,6 +11,18 @@ notları `CHANGELOG.md`.
 **18 Aralık 2026:** Sürüm 0.2.0 (CHANGELOG). Belgeler yayına göre
 toparlandı; kod değişmedi.
 
+**18 Aralık 2026:** Proje açılışı düzeltildi (CHANGELOG, Unreleased). Açılış
+artık boş `UntitledN` klasörü bırakmıyor (pencerede ve başsız modlarda): yazma
+denetimi klasörü yaratmıyor, dokunulmamış yeni proje otomatik kaydedilmiyor;
+klasör ilk yazımda açılıyor. FILE → Open Last Project, ilk otomatik kayıttan
+sonra da açılışta bulunan projeyi gösteriyor. Dokunulmamış yeni proje `*`
+almıyor ve kapanışta sormuyor. Üç yeni test (`m3_unit` **355/355**, kurulu
+klasörden; golden `b15e37645ee81929` değişmedi). Kurulu uygulama iki kez
+dokunmadan açılıp kapatıldı: yeni klasör yok, soru yok, `last-project.txt`
+değişmedi; `--export-mix` ve `--ui-snapshot` da klasör bırakmadı. Menünün
+etkin göründüğü pencerede tıklanarak denenmedi (testle ve dosya durumuyla
+doğrulandı).
+
 **18 Aralık 2026:** Master zinciri ve adım sekanslayıcı gerçek pencerede, kurulu
 0.2.0 ile tıklanarak denendi (kulakla değil, metrelerle).
 
@@ -86,9 +98,9 @@ oturur, 37 değer taşır. Şema değişmedi (v27).
 | Kontrol | Sonuç |
 |---|---|
 | Release derlemesi (`cmake --build build --config Release`) | ✅ çıkış 0 (1 Kasım) |
-| `ctest` | ⚠️ **6/7** (9 Kasım). Yalnız `m3_unit` düşüyor ve yalnızca test ikilisi `build/` içinden (Desktop kaynak ağacından) çalıştırıldığında: 4 MP3 testi `0x80070005` veriyor. Aynı ikili `%LOCALAPPDATA%\Programs\PhreeDaw` altından, aynı çalışma diziniyle **352/352** geçiyor (11 Kasım). Golden `b15e37645ee81929` `m3_unit` içinde ve geçti |
+| `ctest` | ⚠️ **6/7** (9 Kasım). Yalnız `m3_unit` düşüyor ve yalnızca test ikilisi `build/` içinden (Desktop kaynak ağacından) çalıştırıldığında: 4 MP3 testi `0x80070005` veriyor. Aynı ikili `%LOCALAPPDATA%\Programs\PhreeDaw` altından, aynı çalışma diziniyle **355/355** geçiyor (18 Aralık). Golden `b15e37645ee81929` `m3_unit` içinde ve geçti |
 | Model testleri | ✅ **74/74** (1 Kasım) |
-| M3 testleri | ✅ **352/352** (11 Kasım; ikili `%LOCALAPPDATA%\Programs\PhreeDaw` altından çalıştırıldığında, sekanslayıcı testleri dâhil). `ctest` ikiliyi `build/` içinden çalıştırdığı için 4 MP3 testinde `0x80070005` görüyor |
+| M3 testleri | ✅ **355/355** (18 Aralık; ikili `%LOCALAPPDATA%\Programs\PhreeDaw` altından çalıştırıldığında, sekanslayıcı testleri dâhil). `ctest` ikiliyi `build/` içinden çalıştırdığı için 4 MP3 testinde `0x80070005` görüyor |
 | Arayüz çizim testleri (`m3_ui`) | ✅ **24/24** (9 Kasım; timeline, mikser ve piano roll çizimi eski kodla piksel piksel aynı; kısmi çizim, tam çizimle aynı resmi veriyor; kanal metresi ve boş şerit ipucu dâhil) |
 | Kullanıcı akışı, uygulamanın içinde, pencere açmadan (`MainComponent` gerçek ses cihazıyla, geçici sürücü, commit edilmedi) | ✅ 2 Kasım: boş projede Space çaldı (0,7 s'de konum 34080) ve başlangıca döndü; Sağ ok 24000, Shift+Sağ 96000, Home 0; Aşağı/Yukarı kanal seçti; Tab mikser/arrangement; F1 panel, Esc kapattı; 3/4 ve `Ctrl+Z` düğmeyle birlikte 4/4'e döndü; arm + Rec transport'u başlattı, 2 nota yeni klip oldu, tek `Ctrl+Z` sildi, tek redo getirdi. **Gerçek pencerede tıklanarak, gerçek MIDI klavyeyle ve kulakla denenmedi** |
 | Phly cihaz testleri | ✅ **66/66** (11 Kasım; sekanslayıcı oklarının düz tıklamada kartı taşımadığını sabitleyen test ve dört şeritli filtre testi dâhil) |
@@ -322,10 +334,9 @@ Doğrulama: **T** = otomatik test, **P** = pencerede denendi, **—** = yalnız 
 - **Master zinciri** (ADR 0123): master cihazlarının parametreleri otomasyona
   bağlanmaz; mix snapshot'ları master zincirini değil yalnız master fader'ını
   saklar.
-- **Proje açılışı**: her başlatma (başsız modlar dâhil) yeni bir `UntitledN`
-  klasörü açar; hiç kaydedilmezse boş kalır. Dokunulmamış yeni proje
-  kaydedilmemiş sayılır. İlk otomatik kayıttan sonra FILE → Open Last Project
-  önceki projeyi değil açık Untitled'ı gösterir.
+- **Proje açılışı**: daha önce oluşmuş boş `UntitledN` klasörleri kendiliğinden
+  silinmez. Bir düzenleme geri alınıp proje yeni hâline dönerse `*` kalkar,
+  ama o düzenlemenin otomatik kaydı diskte kalır.
 - **Snapshot'lar**: en fazla 32 tanedir; miks durumunu içerir, clip/enstrüman
   dokunulmaz.
 - **Track sıralama**: Arrangement başlığı ve Mixer şerit adından sürüklenebilir;

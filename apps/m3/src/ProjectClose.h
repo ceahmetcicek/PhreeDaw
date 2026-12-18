@@ -20,6 +20,11 @@ struct SaveBaseline
 {
     std::string bytes;
     bool valid = false;   // false: nothing was ever explicitly saved
+
+    /// While nothing was explicitly saved: the project exactly as a fresh
+    /// start created it, or empty. A project still equal to it is untouched,
+    /// so it has nothing to save; any edit makes it unsaved as before.
+    std::string fresh;
 };
 
 enum class ClosePromptChoice { save, dontSave, cancel };
@@ -30,10 +35,17 @@ enum class ClosePromptChoice { save, dontSave, cancel };
 [[nodiscard]] ClosePromptChoice closePromptChoice (int alertResult) noexcept;
 
 /// True when `current` (the serialised project, after capturing plugin states)
-/// differs from the baseline. Pure, so the title asterisk and the close prompt
+/// differs from the baseline. Never explicitly saved counts as unsaved, unless
+/// `current` is still the untouched fresh project. Pure, so the title asterisk and the close prompt
 /// cannot disagree about the same project.
 [[nodiscard]] bool hasUnsavedChanges (const std::string& current,
                                       const SaveBaseline& baseline);
+
+/// True when nothing was explicitly saved and `current` is still the fresh
+/// project a new start made. Such a project is not autosaved: it has nothing
+/// to protect, and writing it would only leave an UntitledN folder behind.
+[[nodiscard]] bool isUntouchedFreshProject (const std::string& current,
+                                            const SaveBaseline& baseline);
 
 /**
     Writes the baseline bytes back over `projectFile`, which is what "Don't

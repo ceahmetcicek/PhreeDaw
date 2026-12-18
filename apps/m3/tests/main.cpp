@@ -19,6 +19,7 @@
 #include "TakePlan.h"
 #include "SandboxBridge.h"
 #include "SessionSave.h"
+#include "ProjectClose.h"
 #include "SessionContent.h"
 #include "AudioClipNode.h"
 #include "AudioPool.h"
@@ -4274,6 +4275,107 @@ PHREE_TEST (project_save_keeps_a_recovery_copy_when_the_target_is_unwritable)
 
     outcome.written.deleteFile();
     dir.deleteRecursively();
+}
+
+// Every launch picks a new UntitledN bundle and checks it can be written
+// there. That check made the bundle folder, so each launch (headless modes
+// too) left an empty Untitled folder behind. Asking must create nothing; the
+// first real write makes the folder.
+PHREE_TEST (write_check_does_not_create_the_untitled_bundle_folder)
+{
+    const auto projects = juce::File::getCurrentWorkingDirectory()
+                              .getNonexistentChildFile ("phree-write-check", "", false);
+    REQUIRE_MSG (projects.createDirectory(), "cannot create " << projects.getFullPathName());
+
+    const auto bundle = projects.getChildFile ("Untitled7");
+    const auto target = bundle.getChildFile ("Untitled7.phd");
+
+    REQUIRE (canWriteInto (bundle));
+    REQUIRE (! bundle.exists());
+
+    // Nothing is left behind by the probe either.
+    REQUIRE_EQ (projects.getNumberOfChildFiles (juce::File::findFilesAndDirectories), 0);
+
+    // An existing folder is asked directly and keeps no probe.
+    REQUIRE (canWriteInto (projects));
+    REQUIRE_EQ (projects.getNumberOfChildFiles (juce::File::findFilesAndDirectories), 0);
+
+    // The first save makes the bundle.
+    const auto outcome = saveProjectJson (target, "{}");
+    REQUIRE (outcome.succeeded());
+    REQUIRE (! outcome.recovery);
+    REQUIRE (bundle.isDirectory());
+    REQUIRE (target.existsAsFile());
+
+    projects.deleteRecursively();
+}
+
+// FILE > Open Last Project after a fresh start: the new untitled project's
+// first autosave rewrites last-project.txt to itself, which used to disable
+// the item. The project found at launch stays the target.
+PHREE_TEST (open_last_project_keeps_the_launch_project_after_the_first_autosave)
+{
+    const auto dir = juce::File::getCurrentWorkingDirectory()
+                         .getNonexistentChildFile ("phree-last-project", "", false);
+    REQUIRE_MSG (dir.createDirectory(), "cannot create " << dir.getFullPathName());
+
+    const auto previous = dir.getChildFile ("Song").getChildFile ("Song.phd");
+    const auto untitled = dir.getChildFile ("Untitled3").getChildFile ("Untitled3.phd");
+    REQUIRE (saveProjectJson (previous, "{}").succeeded());
+
+    // Fresh start, nothing written yet: last-project.txt still names Song.
+    REQUIRE (openLastProjectTarget (previous, previous, untitled) == previous);
+
+    // After the first autosave it names the untitled project on screen.
+    REQUIRE (saveProjectJson (untitled, "{}").succeeded());
+    REQUIRE (openLastProjectTarget (previous, untitled, untitled) == previous);
+
+    // Back in Song: nothing else to go back to.
+    REQUIRE (openLastProjectTarget (previous, previous, previous) == juce::File());
+
+    // The launch project is gone: fall back to what the file names now.
+    const auto other = dir.getChildFile ("Other").getChildFile ("Other.phd");
+    REQUIRE (saveProjectJson (other, "{}").succeeded());
+    REQUIRE (previous.deleteFile());
+    REQUIRE (openLastProjectTarget (previous, other, untitled) == other);
+    REQUIRE (openLastProjectTarget (previous, untitled, untitled) == juce::File());
+
+    // First launch ever: no file at launch, no target.
+    REQUIRE (openLastProjectTarget ({}, {}, untitled) == juce::File());
+
+    dir.deleteRecursively();
+}
+
+// A fresh untitled project nobody touched has nothing to save: no asterisk
+// and no Save / Don't Save / Cancel prompt. The first edit makes it unsaved,
+// and undoing that edit makes it untouched again.
+PHREE_TEST (untouched_fresh_project_is_not_dirty_and_an_edit_makes_it_dirty)
+{
+    auto session = makeEmptyProject (kSampleRate, 120.0);
+
+    SaveBaseline baseline;
+    baseline.fresh = model::serialise (session.project);
+
+    REQUIRE (! baseline.valid);
+    REQUIRE (! hasUnsavedChanges (model::serialise (session.project), baseline));
+    REQUIRE (isUntouchedFreshProject (model::serialise (session.project), baseline));
+
+    model::UndoStack undo;
+    undo.execute (std::make_unique<model::SetTempo> (133.0), session.project);
+    REQUIRE (hasUnsavedChanges (model::serialise (session.project), baseline));
+    REQUIRE (! isUntouchedFreshProject (model::serialise (session.project), baseline));
+
+    REQUIRE (undo.undo (session.project));
+    REQUIRE (! hasUnsavedChanges (model::serialise (session.project), baseline));
+
+    // A baseline with no fresh project (never saved, not a fresh start) is
+    // unsaved as before.
+    REQUIRE (hasUnsavedChanges (model::serialise (session.project), SaveBaseline {}));
+    REQUIRE (! isUntouchedFreshProject (model::serialise (session.project), SaveBaseline {}));
+
+    // Once explicitly saved the project is never "fresh" again.
+    SaveBaseline saved { model::serialise (session.project), true, baseline.fresh };
+    REQUIRE (! isUntouchedFreshProject (model::serialise (session.project), saved));
 }
 
 PHREE_TEST (tracks_follow_their_instrument_name_until_renamed)

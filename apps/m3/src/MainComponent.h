@@ -899,6 +899,7 @@ private:
     /// header only needs one small entry point.
     juce::TextButton settingsButton_ { TRANS ("Settings") };
     juce::File projectFile_;
+    juce::File lastProjectAtLaunch_;   // last-project.txt as this session found it
 
     struct ClipClipboard
     {
