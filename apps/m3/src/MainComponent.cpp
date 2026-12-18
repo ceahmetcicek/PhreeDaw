@@ -15869,7 +15869,7 @@ bool MainComponent::keyPressed (const juce::KeyPress& incoming)
         }
     }
 
-    // Getting around without the mouse (ROADMAP 1). Letters above took what
+    // Getting around without the mouse. Letters above took what
     // they wanted; none of these collide, and a focused text box never gets here.
     if (view_ == View::arrangement && ! mods.isCommandDown() && ! mods.isAltDown())
     {

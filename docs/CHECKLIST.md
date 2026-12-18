@@ -110,7 +110,7 @@ MP3 export tamamlandı (Windows Media Foundation, ADR 0114). Kalan açıklar sah
     ☑ MIDI klavye / pad / kontrolör desteği — MIDI giriş seçimi + ekran klavyesi
     ☑ Ses arayüzü (audio interface) tanıma — FILE → Audio Settings: cihaz türü / çıkış / giriş seçimi, hatırlanır (ASIO yok, lisans)
 12. 🧩 Eklenti (Plugin) Yönetimi
-    ☑ VST3 desteği — enstrüman ve efekt (insert zinciri), tarama, editör, preset durumu `.phd`'de (ADR 0027–0029, 0041); VST2 kapsam dışı (SDK lisansı, `ROADMAP.md` §2)
+    ☑ VST3 desteği — enstrüman ve efekt (insert zinciri), tarama, editör, preset durumu `.phd`'de (ADR 0027–0029, 0041); VST2 kapsam dışı (SDK lisansı)
     — AU (Audio Unit) desteği (macOS) — Windows-only proje
     — AAX desteği (Pro Tools uyumu) — Avid SDK/lisans; kapsam dışı
     ☑ Eklenti tarayıcısı ve klasör yönetimi — her paket ayrı süreçte taranıyor; sonuç `vst3-plugins.xml`

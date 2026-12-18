@@ -8,7 +8,7 @@ PhreeDaw is an early-stage open source project under active development. While i
 
 Pre-built Windows installers are published on the [Releases](https://github.com/ceahmetcicek/PhreeDaw/releases) page.
 
-For an honest accounting of verified functionality, automated test suites, and known limitations, refer to [docs/STATUS.md](docs/STATUS.md). Detailed version history can be found in [CHANGELOG.md](CHANGELOG.md), and future plans in [ROADMAP.md](ROADMAP.md).
+For an honest accounting of verified functionality, automated test suites, and known limitations, refer to [docs/STATUS.md](docs/STATUS.md). Detailed version history can be found in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -184,7 +184,6 @@ Any significant architectural decisions must be documented in an Architectural D
 - [docs/KULLANIM.md](docs/KULLANIM.md) — Turkish user manual and keyboard reference.
 - [docs/adr/](docs/adr/) — Architectural Decision Records (ADRs 0001–0123).
 - [CHANGELOG.md](CHANGELOG.md) — Release notes and changelog.
-- [ROADMAP.md](ROADMAP.md) — Architecture, scope boundaries, and milestones.
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) — Third-party licenses and credits.
 
 ---
