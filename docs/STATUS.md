@@ -11,6 +11,19 @@ notları `CHANGELOG.md`.
 **18 Aralık 2026:** Sürüm 0.2.0 (CHANGELOG). Belgeler yayına göre
 toparlandı; kod değişmedi.
 
+**18 Aralık 2026:** Master zinciri ve adım sekanslayıcı gerçek pencerede, kurulu
+0.2.0 ile tıklanarak denendi (kulakla değil, metrelerle).
+
+- Sekanslayıcı: eklendi, enstrüman kartının önünde açıldı; Free modunda klipsiz
+  ses üretti; **Random** deseni çizdi; `<` `>` deseni değiştirdi, kart yerinde
+  kaldı. Fabrika deseni seçmek Mode'u Key'e çeviriyor (Free'de çalarken ses
+  kesiliyor).
+- Master: MASTER satırı ve mikser şeridi master'ı seçti; Add effect → Verb
+  master'a eklendi; bypass ve Ctrl+Z / Ctrl+Shift+Z çalıştı; Save As + yeniden
+  açınca Verb ve sekanslayıcı geri geldi (şema 28, `master.inserts`).
+- `--export-mix` ile Verb'lü / Verb'süz render: −25,1 / −22,9 dB RMS, ikisi de
+  sesli.
+
 **16 Aralık 2026:** Kaynak GitHub'da açık: `github.com/ceahmetcicek/PhreeDaw`,
 tek commit'lik `main` ("initial public release"). Eski tam geçmiş yerel
 `master` dalında duruyor.
@@ -80,7 +93,7 @@ oturur, 37 değer taşır. Şema değişmedi (v27).
 | Kullanıcı akışı, uygulamanın içinde, pencere açmadan (`MainComponent` gerçek ses cihazıyla, geçici sürücü, commit edilmedi) | ✅ 2 Kasım: boş projede Space çaldı (0,7 s'de konum 34080) ve başlangıca döndü; Sağ ok 24000, Shift+Sağ 96000, Home 0; Aşağı/Yukarı kanal seçti; Tab mikser/arrangement; F1 panel, Esc kapattı; 3/4 ve `Ctrl+Z` düğmeyle birlikte 4/4'e döndü; arm + Rec transport'u başlattı, 2 nota yeni klip oldu, tek `Ctrl+Z` sildi, tek redo getirdi. **Gerçek pencerede tıklanarak, gerçek MIDI klavyeyle ve kulakla denenmedi** |
 | Phly cihaz testleri | ✅ **66/66** (11 Kasım; sekanslayıcı oklarının düz tıklamada kartı taşımadığını sabitleyen test ve dört şeritli filtre testi dâhil) |
 | Canlı MIDI efekt zinciri (ADR 0113) | ✅ Başsız testler: 8 cihaz (Chord, Pitch, Scale, Velocity, Note Length, Random, Note Echo, Step Sequencer), zamanlama, bypass, kontroller, undo. **Pencere turu ve kulak testi yapılmadı** |
-| Canlı adım sekanslayıcı (ADR 0122) | ✅ Başsız testler: 12 `midi_fx_sequencer_*` testi (ızgara, Key/Free, gate, seek, allNotesOff, mod değişimi, 37 değer turu, tohumlu Random deseni) ve PhlySynth/proje turu. Başsız `--ui-snapshot` ile adım sayfası görüldü. Gerçek pencerede (9 Kasım, kurulu Release, büyütülmüş): **Random** çipi yeni bir desen çizdi (mod Key ve kök C3 korundu, ilk adım çaldı), `<` `>` Straight 16ths ↔ Octave Bounce arasında gezdi ve kart yer değiştirmedi, **SHIFT+`<`** kartı zincirde taşıdı (durum satırı `midi effect: reordered`); her adımda kaydedilen `midiFx` metni okundu. **Kulak testi yapılmadı** |
+| Canlı adım sekanslayıcı (ADR 0122) | ✅ Başsız testler: 12 `midi_fx_sequencer_*` testi (ızgara, Key/Free, gate, seek, allNotesOff, mod değişimi, 37 değer turu, tohumlu Random deseni) ve PhlySynth/proje turu. Başsız `--ui-snapshot` ile adım sayfası görüldü. Gerçek pencerede (9 Kasım, kurulu Release, büyütülmüş): **Random** çipi yeni bir desen çizdi (mod Key ve kök C3 korundu, ilk adım çaldı), `<` `>` Straight 16ths ↔ Octave Bounce arasında gezdi ve kart yer değiştirmedi, **SHIFT+`<`** kartı zincirde taşıdı (durum satırı `midi effect: reordered`); her adımda kaydedilen `midiFx` metni okundu. 18 Aralık pencere turu (kurulu 0.2.0): eklendi, Free modunda klipsiz ses üretti, Random ve `<` `>` çalıştı, Save As + yeniden açınca geri geldi. **Kulak testi yapılmadı** |
 | MP3 export (ADR 0114) | ✅ Başsız testler: Windows Media Foundation, 128/192/256/320 kbps, 44.1/48 kHz resample eşleme, hata durumları. **Pencere turu yapılmadı** |
 | Hazır ses kütüphanesi ve tarayıcı ağaçları (ADR 0115) | ✅ Başsız testler: PhlySynth 32 bas/lead hazır sesi, 19 efekt × 6 hazır ses, tarayıcı ağaçları ve Preset çipi. **Pencere turu yapılmadı** |
 | Kayıtlı baseline ve kapanış uyarıları (ADR 0116) | ✅ Model/oturum baseline ve dirty takibi; Save / Don't Save / Cancel diyalog akışı. **Pencere turu yapılmadı** |
@@ -171,8 +184,8 @@ Doğrulama: **T** = otomatik test, **P** = pencerede denendi, **—** = yalnız 
 | Proje medyası — ses (ADR 0104): kullanıcı dosyaları `<proje> Media/Audio/` altına kopyalanır, `AudioFile::path` proje klasörüne göre göreli saklanır; sampler `sample:` / `grain:` anahtarları, ters/onarım ve kayıt türevleri aynı yoldan geçer; fabrika sample'ları mutlak kalır | ✅ | T (`project_media_collects_and_resolves_relative_paths`, `audio_pool_resolves_paths_beside_the_project`: göreli dosya çözüldü, eksik dosya adıyla bildirildi); pencere turu **yapılmadı** |
 | **Proje klasörü + Collect All and Save** (ADR 0112): Save As seçilen adı `<ad>/<ad>.phd` klasörü yapar; Open dosya ya da klasör kabul eder; Collect All and Save pool, `sample:` / `grain:`, drum rack/multisample `.path=` ve CONVOLVE `ir=` dosyalarını hedef klasöre kopyalayıp yolları göreli yazar; fabrika sample'ları mutlak kalır, eksik/kopyalanamayan dosya mutlak yolla korunur ve bildirilir; açılışta medya **açılan dosyaya** göre çözülür | ✅ | T (`project_bundle_paths_are_folders`, `collect_all_copies_every_referenced_file`: 5 dosya kopyalandı, aynı dosya iki kez sayılmadı, fabrika dışarıda kaldı, eksik dosya bildirildi; `template_copy_makes_media_paths_absolute`); pencerede **denenmedi** |
 | **Canlı MIDI efekt zinciri** (ADR 0113, şema v26): 8 cihaz (Chord, Pitch, Scale, Velocity, Note Length, Random, Note Echo, Step Sequencer); arpeggiator'ın önünde çalışır; kartlar, canlı knob'lar, bypass, remove, undo | ✅ | T (`midi_fx.cpp` testleri: 8 cihaz, zamanlama, bypass, zincir sıralaması, undo); pencere ve kulakla **denenmedi** |
-| **Canlı adım sekanslayıcı** (ADR 0122): 16 adım, Key/Free, 1/4–1/32, 1–16 adım, gate, kök; 37 değer; 8 fabrika deseni; iki sayfalı kart (**STEPS**); **Random** çipi ve `<` `>` desen okları (SHIFT+ok zincirde taşır) | ✅ | T (`midi_fx_sequencer_*` 12 test + PhlySynth/proje turu); P (başsız arayüz görüntüsü ve gerçek pencerede Random/ok/SHIFT+ok turu; kulak **denenmedi**) |
-| **Master cihaz zinciri** (ADR 0123, şema v28): MASTER satırı / mikser master şeridi seçilir, Device view master'ın insert'lerini ve EQ/COMP şeridini düzenler; tüm mix → insert'ler → EQ → COMP → master fader, PDC toplama noktasında; boş ya da bypass zincir yolda yok | ✅ | T (`master_devices_are_schema_v28_undoable_and_unique`, `master_insert_chain_processes_the_mix_and_bypass_is_bit_exact`); pencerede tıklama **denenmedi** |
+| **Canlı adım sekanslayıcı** (ADR 0122): 16 adım, Key/Free, 1/4–1/32, 1–16 adım, gate, kök; 37 değer; 8 fabrika deseni; iki sayfalı kart (**STEPS**); **Random** çipi ve `<` `>` desen okları (SHIFT+ok zincirde taşır) | ✅ | T (`midi_fx_sequencer_*` 12 test + PhlySynth/proje turu); P (başsız arayüz görüntüsü, gerçek pencerede Random/ok/SHIFT+ok turu; 18 Aralık pencere turu: Free modu, kaydet/aç; kulak **denenmedi**) |
+| **Master cihaz zinciri** (ADR 0123, şema v28): MASTER satırı / mikser master şeridi seçilir, Device view master'ın insert'lerini ve EQ/COMP şeridini düzenler; tüm mix → insert'ler → EQ → COMP → master fader, PDC toplama noktasında; boş ya da bypass zincir yolda yok | ✅ | T (`master_devices_are_schema_v28_undoable_and_unique`, `master_insert_chain_processes_the_mix_and_bypass_is_bit_exact`); P (18 Aralık pencere turu, kurulu 0.2.0: MASTER satırı / mikser şeridi seçimi, Add effect → Verb, bypass, undo/redo, Save As + yeniden açma; `--export-mix` Verb'lü/Verb'süz sesli); kulakla **denenmedi** |
 | **Canlı arpeggiator** (ADR 0106, şema v23): track menüsünden ve cihaz kartından; her nota enstrümanını sarar, adımlar şarkı ızgarasında örneğe tam düşer, PDC değişmez | ✅ | T (`arp_*` testleri); pencere ve kulakla **denenmedi** |
 | **WaveFM** (ADR 0108): 4 tablolu morph wavetable + 2 operatör FM, ADSR, 16 ses; PhlySynth'e dokunulmadı | ✅ | T (`wavefm_*` 6 test); pencere ve kulak **denenmedi** |
 | **Multisample** (ADR 0107): 16 bölge, kök dosya adından, en yakın kök çalar, release; Drum Rack ızgarasında 19 türden fabrika kiti | ✅ | T (`multisample_*` 5 test); pencere ve kulak **denenmedi** |
@@ -264,8 +277,7 @@ Doğrulama: **T** = otomatik test, **P** = pencerede denendi, **—** = yalnız 
 - VST3 efekt ve enstrüman parametresi otomasyonu gerçek bir pluginle pencerede
   denenmedi; başsız testlerle doğrulandı (ADR 0072, 0073).
 - **Giriş izleme kulakla dinlenmedi.**
-- Yeni eklenen özellikler (canlı MIDI efekt kartları, canlı adım sekanslayıcı,
-  MP3 dosya kodlayıcısı, tarayıcı preset ağacı, kapanışta Save/Don't
+- Yeni eklenen özellikler (canlı MIDI efekt kartları, MP3 dosya kodlayıcısı, tarayıcı preset ağacı, kapanışta Save/Don't
   Save/Cancel prompt'u) başsız testlerle doğrulandı, pencere turunda elle
   sürülmedi.
 - **MP3 testlerinin 4'ü, test ikilisi Desktop kaynak ağacından çalıştırıldığında
@@ -287,6 +299,7 @@ Doğrulama: **T** = otomatik test, **P** = pencerede denendi, **—** = yalnız 
   ratchet/olasılık ve adım başına ayrı uzunluk yoktur; desen 16 adımı geçmez.
   Aynı anda tek nota seslenir (akor için arkasına Chord konabilir). Key modunda
   gelen notalar duyulmaz, deseni kontrol eder; Free modunda olduğu gibi geçer.
+  Fabrika deseni seçmek Mode'u desenin moduna (Key) çevirir.
 - **MP3 dışa aktarma** (ADR 0114): Windows Media Foundation kullanır; Media
   Feature Pack yüklü olmayan Windows N sürümlerinde hata verir ve dosya
   bırakmaz. Örnekleme oranı 44.1 veya 48 kHz'e resample edilir.
@@ -309,6 +322,10 @@ Doğrulama: **T** = otomatik test, **P** = pencerede denendi, **—** = yalnız 
 - **Master zinciri** (ADR 0123): master cihazlarının parametreleri otomasyona
   bağlanmaz; mix snapshot'ları master zincirini değil yalnız master fader'ını
   saklar.
+- **Proje açılışı**: her başlatma (başsız modlar dâhil) yeni bir `UntitledN`
+  klasörü açar; hiç kaydedilmezse boş kalır. Dokunulmamış yeni proje
+  kaydedilmemiş sayılır. İlk otomatik kayıttan sonra FILE → Open Last Project
+  önceki projeyi değil açık Untitled'ı gösterir.
 - **Snapshot'lar**: en fazla 32 tanedir; miks durumunu içerir, clip/enstrüman
   dokunulmaz.
 - **Track sıralama**: Arrangement başlığı ve Mixer şerit adından sürüklenebilir;
