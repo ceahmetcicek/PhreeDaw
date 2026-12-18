@@ -26,9 +26,8 @@ sample pack) is an optional asset, not a dependency, and is not distributed in t
 - **License**: GNU Affero General Public License v3 (AGPLv3)
 - **License Text**: [third_party/phly_core/LICENSE](third_party/phly_core/LICENSE)
 - **Description**: Audio DSP effect cores and algorithms, plus the PhlySynth
-  (`SynthEngine`, `SynthVoice`, `SynthArp`, `SynthRandomizer`; ADR 0070) and
-  PhlyWave (`WaveEngine`, `WaveVoice`, `WaveTable`; ADR 0117) instruments, copied
-  from the same author's PhlyAudio project.
+  (`SynthEngine`, `SynthVoice`, `SynthArp`, `SynthRandomizer`; ADR 0070)
+  instrument, copied from the same author's PhlyAudio project.
 
 ### 4. Manrope Font
 - **Pin / Location**: `apps/m3/assets/fonts/` (`ManropeRegular.ttf`, `ManropeBold.ttf`)

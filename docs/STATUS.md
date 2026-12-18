@@ -1,12 +1,19 @@
 # PhreeDaw — durum raporu
 
-Tarih: **9 Kasım 2026**. Bu belge "şu an ne var, ne doğrulandı, ne açık"
+Tarih: **18 Aralık 2026**. Bu belge "şu an ne var, ne doğrulandı, ne açık"
 sorusunun tek cevabıdır; checklist bu belge üzerinden yürütülür. Geçmiş git
 tarihçesinde, kararlar `docs/adr/` (0001–0123).
 
-Sürüm: **0.1.0**. Numara kök `CMakeLists.txt`'teki `project(VERSION)`; exe dosya
+Sürüm: **0.2.0**. Numara kök `CMakeLists.txt`'teki `project(VERSION)`; exe dosya
 sürümü, `getApplicationVersion()` ve FILE → About aynı değeri okur. Sürüm
 notları `CHANGELOG.md`.
+
+**18 Aralık 2026:** Sürüm 0.2.0 (CHANGELOG). Belgeler yayına göre
+toparlandı; kod değişmedi.
+
+**16 Aralık 2026:** Kaynak GitHub'da açık: `github.com/ceahmetcicek/PhreeDaw`,
+tek commit'lik `main` ("initial public release"). Eski tam geçmiş yerel
+`master` dalında duruyor.
 
 **11 Kasım 2026:** PhlySynth'in filtreleri dört şeritli SSE'de çalışıyor: ses
 başına maliyet %12–34 düştü. Chorus %40, Flanger %31, Reverb %28, Tape %9 hızlandı.
@@ -293,16 +300,15 @@ Doğrulama: **T** = otomatik test, **P** = pencerede denendi, **—** = yalnız 
 - **Audio warp**: time-stretch clip WARP'ı ile (offline render); elle hız
   çarpanı ve en fazla 32 çapa (ADR 0094). 4 ms doğrusal çapraz geçiş (ADR 0096)
   yalnız geçiş tıkını azaltır. Tüm dosya belleğe yüklenir.
-- **Fiziksel modelleme (Pluck)**: 16 seslik Karplus-Strong; gövde rezonansı,
-  çift tel, damper yoktur. Otomasyona bağlanmaz.
-- **Granüler sampler**: yalnız `sample:` track'lerden açılır, tek dosya
-  kaynağı, 8 akış / 128 tahıl sabittir.
 - **Gürültü temizleme / ses onarımı**: çevrimdışıdır; durağan profil arar.
 - **Perde düzeltme**: çevrimdışı ve monofoniktir; formant koruması yoktur.
 - **Zaman aralığı**: seçim taşınır ve kenardan büyütülür; clip sınırına değil
   ızgaraya oturur.
 - **Sampler**: multisampling ve warp yok. Sample dosya yoluyla referanslanır.
 - **Kanal şeridi**: sabit iki cihaz (EQ3 + COMP); değiştirilemez.
+- **Master zinciri** (ADR 0123): master cihazlarının parametreleri otomasyona
+  bağlanmaz; mix snapshot'ları master zincirini değil yalnız master fader'ını
+  saklar.
 - **Snapshot'lar**: en fazla 32 tanedir; miks durumunu içerir, clip/enstrüman
   dokunulmaz.
 - **Track sıralama**: Arrangement başlığı ve Mixer şerit adından sürüklenebilir;
@@ -314,7 +320,7 @@ Doğrulama: **T** = otomatik test, **P** = pencerede denendi, **—** = yalnız 
 
 1. ~~Hiçbir şey commit edilmedi~~ — giderildi: geçmiş commit'ler depodadır.
 2. Birden fazla ajanın aynı çalışma ağacında çalışması çakışma riski doğurabilir.
-3. Proje dosyası şeması bu süreçte v5 → v27'ye çıktı; yeni dosyalar eski
+3. Proje dosyası şeması bu süreçte v5 → v28'e çıktı; yeni dosyalar eski
    derlemelerle açılmaz (eski dosyalar yenide açılır).
 
 ---

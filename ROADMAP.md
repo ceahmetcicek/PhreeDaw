@@ -4,7 +4,8 @@ Arrangement timeline, mikser, MIDI ve audio kanalları üzerine kurulu, Windows 
 kaynak DAW. Tek geliştirici, AI destekli.
 
 **Durum:** `apps/m3` tek uygulama. M0–M2 milestone uygulamaları ve CLAP host
-31 Ekim 2026'da kaldırıldı (ADR 0111); güncel durum `docs/STATUS.md` — Kasım 2026.
+31 Ekim 2026'da kaldırıldı (ADR 0111). 16 Aralık 2026'dan beri kaynak GitHub'da
+açık (`ceahmetcicek/PhreeDaw`); güncel sürüm 0.2.0, durum `docs/STATUS.md`.
 **Hedef v0.1:** ~9–12 ay
 
 ---
@@ -97,10 +98,11 @@ git'te duruyor. Yerlerine ayrı bir uygulama gelmedi:
 
 ### M3 — DAW (güncel)
 `apps/m3`: arrangement timeline, mixer/routing (grup, return, send, master),
-insert cihazları, sampler + PhlySynth + Pluck + granüler + WaveFM + multisample
+insert cihazları (master dâhil, ADR 0123), sampler + PhlySynth + multisample
 + Drum Rack, VST3 enstrüman/efekt hosting (ayrı süreç, PDC), kayıt (punch,
 loop take, comping, pre-count), automation ve MIDI CC, browser, şablonlar,
-mixdown/stem export, proje medyası, canlı MIDI efektleri (ADR 0113), MP3 export
+mixdown/stem export, proje medyası, canlı MIDI efektleri ve adım sekanslayıcı
+(ADR 0113, 0122), MP3 export
 (ADR 0114), hazır ses ağaçları (ADR 0115), kayıtlı baseline ve User Library
 (ADR 0116). Ayrıntılı envanter ve doğrulama `docs/STATUS.md`'de.
 
@@ -116,15 +118,16 @@ preset/sample yükleme, taranamayan paketler ve gerçek plugin matrisinin
 tamamlanması.
 
 ### M6 — Ürünleşme (büyük ölçüde hazır)
-Save/load + şema migration (v1–v26), export/bounce (mixdown + stem + format + MP3),
+Save/load + şema migration (v1–v28), export/bounce (mixdown + stem + format + MP3),
 template, keybinding, tema, undo tamamlandı; **track freeze yok**.
 **Çıkış:** Bir projeyi kaydedip başka gün açabiliyorsun. v0.1 alpha.
 
 ### M7 — Cihazlar (sürekli)
 22 dahili efekt (PhlyAudio portu, ADR 0043 — EQ8, COMP ve Multiband dâhil),
-sampler (ADR 0054–0056), PhlySynth (ADR 0070), Pluck (ADR 0100), granüler
-(ADR 0101), WaveFM (ADR 0108), multisample (ADR 0107), 7 canlı MIDI efekti
-(ADR 0113) ve hazır ses kütüphaneleri (ADR 0115) hazır; kalan eksikler
+sampler (ADR 0054–0056), PhlySynth (ADR 0070), multisample (ADR 0107),
+8 canlı MIDI efekti (ADR 0113, 0122) ve hazır ses kütüphaneleri (ADR 0115)
+hazır. Pluck, granüler, WaveFM ve PhlyWave 9 Kasım'da kaldırıldı (ADR 0121);
+kalan eksikler
 `docs/STATUS.md` §5'te.
 **Çıkış:** Kendi cihazlarınla plugin'siz bir parça yapabiliyorsun.
 

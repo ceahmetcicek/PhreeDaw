@@ -1,8 +1,25 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — 18 December 2026
+
+The first public release: the source is on GitHub since 16 December 2026, as
+a single squashed commit. What was verified, and what was not, is in
+[docs/STATUS.md](docs/STATUS.md).
 
 ### Added
+
+- A device chain on the master channel (ADR 0123, schema v28): click the
+  MASTER row or the master strip in the mixer and Device view shows the
+  master's inserts and its EQ/COMP strip. The chain processes the whole mix
+  ahead of the master fader; a project with no master devices renders bit for
+  bit as before.
+- Headless `--export-mix <project.phd> <out>`: renders a project to
+  WAV/AIFF/FLAC/MP3 (by extension) through the same path as File > Export,
+  with no window, and writes its status line to `<out>.log`.
+- Device groups and macros (ADR 0120, schema v27): CTRL+click several cards in
+  an insert chain and CTRL+G groups them (CTRL+SHIFT+G ungroups). A group is
+  serial, folds, bypasses its members together and has eight macro knobs;
+  right-click a device knob to map it to a macro. One undo step each.
 
 - Effects rest on silence (ADR 0119): Chorus, Comp, Delay, Drive, Eq3, Eq8,
   Flanger, Multiband, Phaser, Reverb and Tape stop computing once their input
@@ -36,27 +53,9 @@
 - Factory presets for the Sampler: 24 sounds in One-Shot, Keys, Pad, Pluck, Bass
   and Lo-Fi, from the Preset chip on its card. A preset shapes envelope, filter,
   gate and loop; the track's start, end, root note and loop points stay.
-- Factory presets for the Granular instrument: 24 sounds in Pad, Texture, Freeze,
-  Rhythmic, Shimmer and Glitch, from the Preset chip on its device card. They
-  change the grain settings only; the sample file stays.
 - Pattern and MIDI clips on the timeline show their notes: where they sit, how high
   they are, and how they repeat, using the same rules as playback. An empty clip
   stays blank.
-- PhlyWave, the wavetable instrument (ADR 0117): the PhlyAudio engine (vendored
-  into `third_party/phly_core`, DSP unchanged) behind a native instrument key
-  `phlywave`, with a 35-parameter device card in the plugin's own panel order and
-  the patch saved as `id=value` text in the track (no schema change). 60 factory
-  presets — the plugin's 24 ported verbatim plus 36 new ones — in Pad, Keys,
-  Bass, Lead, Pluck and FX; the browser row opens into them by category and a
-  drag or double-click loads the instrument with that sound as one undo step.
-  The card carries the Preset chip and the `<` `>` preset arrows. The Wave/FM
-  instrument is unchanged and still there.
-- Factory presets for the Pluck and Wave/FM instruments: 12 plucked-string
-  sounds and 36 two-operator FM sounds in six categories (Bells, Keys, Bass,
-  Lead, Pad, Pluck). Both instrument rows open into their presets in the
-  browser — dragging or double-clicking one loads the instrument with that
-  sound as a single undo step — and both device cards carry the same Preset
-  chip the stock effects use. No schema change.
 - Live MIDI effect devices (ADR 0113, schema v26): seven live MIDI effects —
   Chord, Pitch, Scale, Velocity, Note Length, Random, and Note Echo — run as a
   per-track chain wrapping the instrument, with the live arpeggiator as one of
@@ -119,6 +118,12 @@
 
 ### Fixed
 
+- The step sequencer's `<` `>` arrows stepped the factory pattern and moved the
+  card in the chain at the same time: `juce::Button` runs the modifier callback
+  and then the plain one, so the arrows now carry only the modifier path and
+  SHIFT+arrow alone reorders the chain. Found in the running window; pinned by
+  `sequencer_card_arrows_do_not_also_move_the_chain`.
+
 - Pitch and Delay no longer read one sample past their delay line. A read
   position just below zero, wrapped by adding the line length, rounded to the
   length itself in float, so the next sample came from outside the buffer:
@@ -142,7 +147,6 @@
 
 - The mixer sums tracks and runs its delay compensation in blocks instead of
   sample by sample, with the same output, bit for bit.
-- The Pluck instrument uses less CPU with the same output, bit for bit.
 - The other twelve stock effects (Pitch, Delay, Gate, EQ8, Width, Multiband,
   Limiter, Transient, Filter, Comp, EQ3, DeEsser) also use less CPU with the
   same output, bit for bit, against the same pinned hashes.
@@ -170,8 +174,13 @@
 - Playback uses far less CPU on the interface: the arrangement, the piano roll and the mixer repaint only what moved instead of redrawing everything 30 times a second, and a silent mixer repaints nothing.
 - Long MIDI clips no longer cost audio time just for being long: the player finds a block's notes by searching instead of scanning every note, with the same output bit for bit.
 - Opening or rebuilding a large project is faster: the audio graph sorts itself once instead of on every connection.
-- PhlySynth and PhlyWave use less CPU, with the same output bit for bit.
-- PhlySynth and PhlyWave play a note on its exact sample even right after another note; JUCE's default moved it up to 31 samples early.
+- PhlySynth uses less CPU, with the same output bit for bit. Its filters run
+  four stages to an SSE register: 12–34% less per voice.
+- Chorus, Flanger, Reverb and Tape run 9–40% faster (no divisions in the
+  Hermite delay read, vectorised reverb lines), and the sampler and gain
+  loops are leaner: 64 sampler tracks 1.49 → 1.24 ms per block. Bit for bit
+  the same output.
+- PhlySynth plays a note on its exact sample even right after another note; JUCE's default moved it up to 31 samples early.
 
 - Loading resolves relative media paths against the file being opened, not the
   previously open project. This was why an older project opened with its
@@ -196,18 +205,17 @@
 - The Session View, the clip launcher, scenes, launch quantize, legato, follow
   actions and session capture (ADR 0110). Older projects still open; their launch
   data is ignored. The mixer now plays the arrangement.
-
-### Fixed
-
-- The step sequencer's `<` `>` arrows stepped the factory pattern and moved the
-  card in the chain at the same time: `juce::Button` runs the modifier callback
-  and then the plain one, so the arrows now carry only the modifier path and
-  SHIFT+arrow alone reorders the chain. Found in the running window; pinned by
-  `sequencer_card_arrows_do_not_also_move_the_chain`.
+- The Pluck, WaveFM, PhlyWave and Granular instruments (ADR 0121). The built-in
+  instruments are PhlySynth, Drum Rack and Multisample; dropping an audio file
+  on a track still makes a Sampler. Older projects open: Pluck, WaveFM and
+  PhlyWave tracks keep their clips with an empty instrument, Granular tracks
+  become Sampler tracks on the same file.
+- The factory sample pack is no longer in the repository; it is a separate,
+  optional download (see README).
 
 ## 0.1.0 — 28 October 2026
 
-The first tagged build: a working DAW, not a finished product. Windows 10/11
+The first internal build (not published): a working DAW, not a finished product. Windows 10/11
 x64, AGPLv3. What was verified, and what was not, is in
 [docs/STATUS.md](docs/STATUS.md); this file only says what is in the box.
 

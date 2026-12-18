@@ -6,6 +6,8 @@ PhreeDaw is an open-source, Windows-only Digital Audio Workstation (DAW) built a
 
 PhreeDaw is an early-stage open source project under active development. While it has an extensive suite of automated unit tests covering engine DSP, scheduling, graph routing, undo transactions, and plugin hosting, manual testing across varied hardware and real-world studio sessions remains limited.
 
+Pre-built Windows installers are published on the [Releases](https://github.com/ceahmetcicek/PhreeDaw/releases) page.
+
 For an honest accounting of verified functionality, automated test suites, and known limitations, refer to [docs/STATUS.md](docs/STATUS.md). Detailed version history can be found in [CHANGELOG.md](CHANGELOG.md), and future plans in [ROADMAP.md](ROADMAP.md).
 
 ---
@@ -17,7 +19,7 @@ For an honest accounting of verified functionality, automated test suites, and k
   - Linear timeline with sample-accurate placement, clip move, trim, split (`Ctrl+E`), join (`Ctrl+J`), duplicate (`Ctrl+D`), and cross-track moves.
   - Ableton-style click routing: track headers select tracks/devices, clip name bands select clips, empty lanes or clip bodies select time ranges, and only the ruler moves the playhead.
   - Transport loop region, project markers, and lane-specific range edits.
-  - Unlimited tracks, nested collapsible groups, post-fader send/return buses, and a dedicated master channel strip with stereo peak metering.
+  - Unlimited tracks, nested collapsible groups, post-fader send/return buses, and a dedicated master channel strip with stereo peak metering and its own device chain (inserts, EQ and compressor ahead of the master fader).
 - **Piano Roll & MIDI Editing**:
   - Full note editing (move, resize, multi-select, pitch shift with arrow keys, velocity lane).
   - Quantize (`Ctrl+U`), humanize, chord generation, arpeggiation, and legato tools.
@@ -62,6 +64,7 @@ For an honest accounting of verified functionality, automated test suites, and k
   - Sample rate conversion supporting 44.1, 48, 88.2, 96, and 192 kHz.
   - Stem export (one WAV per track).
 - **Interface**:
+  - English, Turkish and German interface (Settings → Language).
   - Carbon & Ember design language with embedded Manrope typography.
   - 16 color themes plus custom background/panel/accent palette pickers.
   - Proportional window scaling and resizable panels.
@@ -130,6 +133,11 @@ the browser shows an empty **User Library** and the drum kit menus report that
 the pack is not installed; everything else works. No download URL is given here
 yet — the link does not exist.
 
+Render a whole project to an audio file without opening a window (WAV, AIFF, FLAC or MP3, chosen by the extension). Render a copy, not your original project:
+```powershell
+& "%LOCALAPPDATA%\Programs\PhreeDaw\PhreeDaw M3.exe" --export-mix <project.phd> <out.wav>
+```
+
 Headless command-line plugin verification tools:
 ```powershell
 & "%LOCALAPPDATA%\Programs\PhreeDaw\PhreeDaw M3.exe" --render-plugin <path-to-plugin.vst3>
@@ -174,7 +182,7 @@ Any significant architectural decisions must be documented in an Architectural D
 - [docs/CHECKLIST.md](docs/CHECKLIST.md) — Feature status checklist.
 - [docs/TEST-LISTESI.md](docs/TEST-LISTESI.md) — Manual testing checklist.
 - [docs/KULLANIM.md](docs/KULLANIM.md) — Turkish user manual and keyboard reference.
-- [docs/adr/](docs/adr/) — Architectural Decision Records (ADRs 0001–0116).
+- [docs/adr/](docs/adr/) — Architectural Decision Records (ADRs 0001–0123).
 - [CHANGELOG.md](CHANGELOG.md) — Release notes and changelog.
 - [ROADMAP.md](ROADMAP.md) — Architecture, scope boundaries, and milestones.
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) — Third-party licenses and credits.
