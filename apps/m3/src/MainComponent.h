@@ -549,6 +549,32 @@ private:
     int exportMp3Kbps_ = 320;      // MP3 bitrate: 128 / 192 / 256 / 320
     const model::Project* exportProject_ = nullptr;   // set while a stem renders
     juce::String exportMixdown (const juce::File&, std::optional<model::LoopRegion> region);
+
+    /// The export graph over `project` (ADR 0041): shared rack modules and
+    /// plugin hosts, MIDI effects and device lanes. Strips only when asked:
+    /// the mixdown has always rendered without them. Message thread, with the
+    /// live player gone.
+    bool buildOfflinePlayer (ArrangementPlayer&, const model::Project& project,
+                             std::vector<sandbox::HostProcess*>& hosts,
+                             juce::String& pluginError, bool withStrips);
+
+    // Track freeze (ADR 0125). One render at a time, on its own thread; the
+    // live player stays down until it is done, and rebuilds wait for it.
+    struct FreezeJob;
+    std::unique_ptr<FreezeJob> freezeJob_;
+    std::vector<model::TrackId> freezeQueue_;
+    bool frozenEditRefused_ = false;
+    std::string frozenEditCommand_;
+    juce::String freezeNotice_;
+    void freezeTracks (const std::vector<model::TrackId>& tracks);
+    void unfreezeTracks (const std::vector<model::TrackId>& tracks);
+    [[nodiscard]] std::vector<model::TrackId> selectedTrackIds() const;
+    void startNextFreeze();
+    void pollFreeze();
+    void cancelFreeze();
+    void unfreezeMissingFiles();
+    void watchFrozenEdits();
+    void afterFreezeChange();
     juce::String writeAudioFile (const juce::File&, const std::vector<float>& left,
                                  const std::vector<float>& right);
     /// .mp3: resamples to 44.1/48 kHz, dithers for 16-bit and hands the file to
@@ -860,6 +886,8 @@ private:
         double tempo = 0.0;
         model::TimeSignature meter;
         double masterGainDb = 0.0;
+        /// Freeze per track (ADR 0125): which chain the engine builds.
+        std::vector<std::optional<model::TrackFreeze>> freezes;
 
         friend bool operator== (const EditSnapshot&, const EditSnapshot&) = default;
     };
@@ -1040,8 +1068,10 @@ private:
     std::map<model::InsertId, std::unique_ptr<SidechainControls>> sidechainControls_;
     SidechainControls& sidechainControlsFor (const model::Insert&);
 
-    // Device parameter automation (ADR 0057).
-    void attachParamLanes (ArrangementPlayer&, const SandboxParamTargets&);
+    // Device parameter automation (ADR 0057). `project` is the one the player
+    // was built from; a frozen track's device lanes are baked (ADR 0125).
+    void attachParamLanes (ArrangementPlayer&, const SandboxParamTargets&,
+                           const model::Project& project);
     [[nodiscard]] juce::String automationLabelFor (model::TrackId, const std::string& parameter) const;
     [[nodiscard]] double automationStaticFor (model::TrackId, const std::string& parameter) const;
     std::vector<float> samplePeaks (const std::string& key);

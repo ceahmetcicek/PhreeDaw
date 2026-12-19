@@ -56,10 +56,12 @@ void AudioClipNode::process (float* const* channels, int numChannels, int numSam
         float* const out1 = numChannels > 1 ? channels[1] : nullptr;
 
         const auto half = std::max<std::int64_t> (1, segment.length / 2);
-        const auto fadeIn = std::min (std::max<std::int64_t> (segment.fadeIn, fadeSamples),
+        const auto fadeIn = segment.exactEdges ? std::int64_t { 0 }
+                          : std::min (std::max<std::int64_t> (segment.fadeIn, fadeSamples),
                                       segment.fadeIn + segment.fadeOut > segment.length
                                           ? half : segment.length);
-        const auto fadeOut = std::min (std::max<std::int64_t> (segment.fadeOut, fadeSamples),
+        const auto fadeOut = segment.exactEdges ? std::int64_t { 0 }
+                           : std::min (std::max<std::int64_t> (segment.fadeOut, fadeSamples),
                                        segment.fadeIn + segment.fadeOut > segment.length
                                            ? half : segment.length);
 

@@ -344,6 +344,27 @@ private:
     bool applied_ = false;
 };
 
+/// Freeze or unfreeze a track (ADR 0125). Rejected for unknown tracks, buses
+/// and a freeze whose file is not in the pool; revert() restores the previous
+/// freeze (or none). The pool entry itself is added by AddAudioFile.
+class SetTrackFreeze final : public Command
+{
+public:
+    SetTrackFreeze (TrackId track, std::optional<TrackFreeze> freeze) noexcept;
+
+    void apply (Project&) override;
+    void revert (Project&) override;
+
+    [[nodiscard]] bool succeeded() const noexcept override { return applied_; }
+    [[nodiscard]] std::string name() const override { return "SetTrackFreeze"; }
+
+private:
+    TrackId track_;
+    std::optional<TrackFreeze> freeze_;
+    std::optional<TrackFreeze> oldFreeze_;
+    bool applied_ = false;
+};
+
 /// Replace a track's MIDI CC bindings (ADR 0083). Rejected for an unknown
 /// track or an invalid list; revert() restores the previous bindings.
 class SetTrackMidiCCBindings final : public Command

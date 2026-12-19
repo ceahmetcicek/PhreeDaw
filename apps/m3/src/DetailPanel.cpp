@@ -189,8 +189,10 @@ void DetailPanel::setAudioEditor (juce::Component* editor)
 void DetailPanel::setState (State state)
 {
     state_ = std::move (state);
-    trackLabel_.setText (state_.trackName.isNotEmpty() ? TRANS ("Track  {name}").replace ("{name}", state_.trackName)
-                                                       : juce::String(),
+    trackLabel_.setText (state_.trackName.isNotEmpty()
+                             ? TRANS ("Track  {name}").replace ("{name}", state_.trackName)
+                                   + (state_.frozen ? "  ·  "_u + TRANS ("FROZEN") : juce::String())
+                             : juce::String(),
                          juce::dontSendNotification);
     instrumentName_.setText (state_.instrumentName.isNotEmpty() ? state_.instrumentName
                                                                 : TRANS ("None"),
@@ -200,8 +202,8 @@ void DetailPanel::setState (State state)
 
     rebuildCards();
 
-    editInstrument_.setEnabled (state_.instrumentPlugin);
-    addEffect_.setEnabled (true);
+    editInstrument_.setEnabled (state_.instrumentPlugin && ! state_.frozen);
+    addEffect_.setEnabled (! state_.frozen);
 
     clipName_.setText (state_.clipName, juce::dontSendNotification);
     clipKind_.setText (state_.clipKind, juce::dontSendNotification);
@@ -461,6 +463,23 @@ void DetailPanel::filesDropped (const juce::StringArray& files, int x, int y)
 
 void DetailPanel::paintOverChildren (juce::Graphics& g)
 {
+    // A frozen track's devices are in its freeze file (ADR 0125): they stay
+    // visible under a cold wash, and the line says how to edit them again.
+    if (state_.frozen && state_.tab == Tab::device && ! dropActive_)
+    {
+        const auto area = deviceView_.getBounds().toFloat();
+        g.setColour (theme::soloBlue.withAlpha (0.08f));
+        g.fillRoundedRectangle (area, 2.0f);
+        g.setColour (theme::soloBlue.withAlpha (0.7f));
+        g.drawRoundedRectangle (area.reduced (0.5f), 2.0f, 1.0f);
+
+        const auto hint = getLocalBounds().reduced (10, 7).removeFromBottom (18);
+        g.setColour (theme::soloBlue);
+        g.setFont (theme::font (10.5f, true));
+        g.drawText (TRANS ("Frozen  ·  Unfreeze Track to edit its devices"), hint,
+                    juce::Justification::centredRight, false);
+    }
+
     if (! dropActive_)
         return;
 

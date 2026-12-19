@@ -52,6 +52,11 @@ public:
         /// through, the behaviour before audio clip loops existed.
         std::int64_t loopStart = 0;
         std::int64_t loopEnd = 0;
+
+        /// No fades at all, not even the anti-click one: a freeze file
+        /// (ADR 0125) is the track's own render, so its first and last
+        /// samples must come out exactly as rendered.
+        bool exactEdges = false;
     };
 
     static constexpr int fadeSamples = 32;

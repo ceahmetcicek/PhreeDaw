@@ -412,6 +412,18 @@ struct Snapshot
 /// across the whole snapshot.
 [[nodiscard]] bool isValid (const Snapshot&) noexcept;
 
+/// A frozen track (ADR 0125): its instrument, MIDI effects, inserts and strip
+/// were rendered to `audio`, a pool entry, which plays from timeline sample
+/// `start` in place of that chain. The fader, pan, mute/solo, sends, output
+/// and the volume/pan lanes stay live.
+struct TrackFreeze
+{
+    AudioFileId audio = 0;
+    std::int64_t start = 0;
+
+    friend bool operator== (const TrackFreeze&, const TrackFreeze&) = default;
+};
+
 /**
     A track holds its clips as an ordered id list — the *only* source of truth
     for which clips belong to the track and in what order they sit on the
@@ -490,6 +502,11 @@ struct Track
     /// insert chain and before the fader. Both devices default off. Changed
     /// only through SetTrackStrip.
     ChannelStrip strip;
+
+    /// Freeze (ADR 0125, schema v30); empty = the live chain plays. Changed
+    /// only through SetTrackFreeze. While set, UndoStack refuses commands
+    /// that change what the frozen file stands for (clips, notes, devices).
+    std::optional<TrackFreeze> freeze;
 
     friend bool operator== (const Track&, const Track&) = default;
 };
@@ -682,6 +699,7 @@ private:
     friend class SetTrackSend;
     friend class SetTrackStrip;
     friend class SetTrackMidiCCBindings;
+    friend class SetTrackFreeze;
     friend class SetTimeSignature;
     friend class SetTempo;
     friend class SetSampleRate;
@@ -778,6 +796,9 @@ private:
     /// Replace a track's MIDI CC bindings (ADR 0083). Rejected for an unknown
     /// track or an invalid list (see isValid (const std::vector<MidiCCBinding>&)).
     [[nodiscard]] bool setTrackMidiCCBindings (TrackId, std::vector<MidiCCBinding> bindings);
+    /// Freeze or unfreeze a normal track (ADR 0125). A freeze must name a
+    /// pool entry and start at or after 0; buses and the master are refused.
+    [[nodiscard]] bool setTrackFreeze (TrackId, std::optional<TrackFreeze> freeze);
     /// Full routing check run by deserialise(): every output names an
     /// existing group, no cycles, every send names an existing return track,
     /// buses hold no clips or instrument.

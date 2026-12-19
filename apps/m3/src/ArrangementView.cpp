@@ -4309,8 +4309,29 @@ void ArrangementView::paint (juce::Graphics& g)
             g.setColour (nameBar.getPerceivedBrightness() > 0.5f ? juce::Colours::black.withAlpha (0.86f)
                                                                  : juce::Colours::white.withAlpha (0.94f));
             g.setFont (theme::font (11.0f, true));
+            auto nameArea = routing.title.reduced (6, 0);
+
+            // Frozen (ADR 0125): a cold tag at the end of the name bar.
+            if (projectTrack.freeze.has_value())
+            {
+                const auto tag = TRANS ("FROZEN");
+                const auto tagFont = theme::font (8.5f, true);
+                const int tagWidth = juce::jmin (nameArea.getWidth() / 2,
+                                                 juce::GlyphArrangement::getStringWidthInt (tagFont, tag) + 8);
+                const auto tagArea = nameArea.removeFromRight (tagWidth).reduced (0, 3);
+                g.setColour (theme::soloBlue);
+                g.fillRoundedRectangle (tagArea.toFloat(), 2.0f);
+                g.setColour (juce::Colours::black.withAlpha (0.86f));
+                g.setFont (tagFont);
+                g.drawText (tag, tagArea, juce::Justification::centred, true);
+                nameArea.removeFromRight (4);
+                g.setColour (nameBar.getPerceivedBrightness() > 0.5f ? juce::Colours::black.withAlpha (0.86f)
+                                                                     : juce::Colours::white.withAlpha (0.94f));
+                g.setFont (theme::font (11.0f, true));
+            }
+
             g.drawText (juce::String::fromUTF8 (projectTrack.name.c_str()),
-                        routing.title.reduced (6, 0), juce::Justification::centredLeft, true);
+                        nameArea, juce::Justification::centredLeft, true);
         }
 
         if (routing.activator.intersects (headerDamage))

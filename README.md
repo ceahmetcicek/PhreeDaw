@@ -182,7 +182,7 @@ Any significant architectural decisions must be documented in an Architectural D
 - [docs/CHECKLIST.md](docs/CHECKLIST.md) — Feature status checklist.
 - [docs/TEST-LISTESI.md](docs/TEST-LISTESI.md) — Manual testing checklist.
 - [docs/KULLANIM.md](docs/KULLANIM.md) — Turkish user manual and keyboard reference.
-- [docs/adr/](docs/adr/) — Architectural Decision Records (ADRs 0001–0124).
+- [docs/adr/](docs/adr/) — Architectural Decision Records (ADRs 0001–0125).
 - [CHANGELOG.md](CHANGELOG.md) — Release notes and changelog.
 - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) — Third-party licenses and credits.
 

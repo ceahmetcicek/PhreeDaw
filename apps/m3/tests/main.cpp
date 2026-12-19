@@ -17,6 +17,7 @@
 #include "SliceEdit.h"
 #include "RecordingInput.h"
 #include "TakePlan.h"
+#include "TrackFreeze.h"
 #include "SandboxBridge.h"
 #include "SessionSave.h"
 #include "ProjectClose.h"
@@ -7108,4 +7109,185 @@ PHREE_TEST (golden_project_renders_to_the_pinned_hash)
     const auto text16 = juce::String::toHexString ((juce::int64) hash);
     std::printf ("golden render: %lld samples, hash %s\n", (long long) length, text16.toRawUTF8());
     REQUIRE_EQ (hash, kGoldenHash);
+}
+
+// Track freeze (ADR 0125): the file a freeze renders, played in place of the
+// track's chain, gives the same mix bit for bit, with PDC on both sides (a
+// 300-sample insert on the frozen track, a 77-sample one on another), the
+// fader and pan still live, and nothing of the chain built. A volume lane
+// stays live too, but lands on the timeline: the live chain applies it
+// ahead by the chain's own latency (the automation node sits after the
+// inserts and reads the transport), so it is compared against that.
+PHREE_TEST (frozen_track_plays_its_render_bit_identically_with_pdc)
+{
+    auto session = makeDemoProject (kSampleRate);
+    auto& project = session.project;
+    model::UndoStack undo;
+    std::vector<std::string> refused;
+    undo.onFrozenEdit = [&refused] (const std::string& name) { refused.push_back (name); };
+
+    const auto frozenId = project.tracks()[0].id;
+    const auto otherId = project.tracks()[1].id;
+
+    undo.execute (std::make_unique<model::SetTrackInserts> (frozenId, std::vector<model::Insert> {
+        { 101, "test:scale-delay", false, "" } }), project);
+    undo.execute (std::make_unique<model::SetTrackInserts> (otherId, std::vector<model::Insert> {
+        { 102, "test:scale-delay", false, "" } }), project);
+    undo.execute (std::make_unique<model::SetTrackGain> (frozenId, -4.5), project);
+    undo.execute (std::make_unique<model::SetTrackPan> (frozenId, 0.35), project);
+    undo.execute (std::make_unique<model::SetMasterGain> (-2.0), project);
+
+    int chainBuilds = 0;
+    std::vector<model::TrackId> instrumentsAsked;
+
+    const ArrangementPlayer::InsertFactory inserts = [&chainBuilds] (const model::Track&, const model::Insert& insert)
+        -> std::unique_ptr<phree::engine::AudioNode>
+    {
+        if (insert.id == 101)
+            ++chainBuilds;
+
+        return std::make_unique<ScaleDelayNode> (insert.id == 101 ? 0.5f : 0.8f, insert.id == 101 ? 300 : 77);
+    };
+
+    const ArrangementPlayer::InstrumentFactory instruments = [&instrumentsAsked] (const model::Track& track)
+        -> std::unique_ptr<NoteInstrument>
+    {
+        instrumentsAsked.push_back (track.id);
+        return nullptr;   // the bank's sampler plays
+    };
+
+    const auto render = [&] (const model::Project& p, const ArrangementPlayer::AudioBank* bank, std::int64_t frames)
+    {
+        ArrangementPlayer player;
+        player.prepare (kSampleRate, 512);
+        REQUIRE (player.build (p, session.bank, instruments, bank, inserts));
+        std::vector<float> left, right;
+        REQUIRE (renderOffline (player, 0, frames, 512, left, right));
+        return std::make_pair (left, right);
+    };
+
+    std::int64_t frames = 0;
+    {
+        ArrangementPlayer probe;
+        probe.prepare (kSampleRate, 512);
+        REQUIRE (probe.build (project, session.bank, instruments, nullptr, inserts));
+        frames = probe.lengthSamples() + (std::int64_t) kSampleRate;
+    }
+
+    const auto live = render (project, nullptr, frames);
+
+    // The freeze render: the track alone, unity everywhere after its chain.
+    REQUIRE (freezeRefusal (project, frozenId) == FreezeRefusal::none);
+    const auto copy = makeFreezeRenderProject (project, frozenId);
+    REQUIRE (copy.has_value());
+    REQUIRE_EQ (copy->tracks().size(), (std::size_t) 1);
+    REQUIRE_EQ (copy->findTrack (frozenId)->gainDb, 0.0);
+    REQUIRE_EQ (copy->findTrack (frozenId)->pan, 0.0);
+    REQUIRE (copy->findTrack (frozenId)->automationLanes.empty());
+    REQUIRE_EQ (copy->masterGainDb(), 0.0);
+    REQUIRE (copy->findTrack (frozenId)->inserts == project.findTrack (frozenId)->inserts);
+
+    FreezeRender frozenAudio;
+    {
+        ArrangementPlayer player;
+        player.prepare (kSampleRate, 512);
+        REQUIRE (player.build (*copy, session.bank, instruments, nullptr, inserts));
+        REQUIRE_EQ (player.latencySamples(), 300);
+        REQUIRE (renderFreeze (player, kSampleRate, 512, frozenAudio));
+    }
+
+    REQUIRE (! frozenAudio.left.empty());
+    REQUIRE_EQ (frozenAudio.left.size(), frozenAudio.right.size());
+    REQUIRE (frozenAudio.left.front() != 0.0f || frozenAudio.right.front() != 0.0f);
+
+    auto buffer = std::make_shared<dsp::SampleBuffer>();
+    buffer->left = frozenAudio.left;
+    buffer->right = frozenAudio.right;
+    buffer->sampleRate = kSampleRate;
+    ArrangementPlayer::AudioBank bank;
+    bank[50] = buffer;
+
+    std::vector<std::unique_ptr<model::Command>> steps;
+    steps.push_back (std::make_unique<model::AddAudioFile> (model::AudioFile {
+        50, "Demo Media/Freeze/keys freeze.wav", (std::int64_t) buffer->left.size(), kSampleRate, 2 }));
+    steps.push_back (std::make_unique<model::SetTrackFreeze> (frozenId, model::TrackFreeze { 50, frozenAudio.start }));
+    undo.execute (std::make_unique<model::CommandGroup> ("FreezeTrack", std::move (steps)), project);
+    REQUIRE (project.findTrack (frozenId)->freeze.has_value());
+
+    chainBuilds = 0;
+    instrumentsAsked.clear();
+    const auto frozen = render (project, &bank, frames);
+
+    REQUIRE_EQ (chainBuilds, 0);
+    REQUIRE (std::find (instrumentsAsked.begin(), instrumentsAsked.end(), frozenId) == instrumentsAsked.end());
+    REQUIRE_EQ (frozen.first.size(), live.first.size());
+
+    for (std::size_t i = 0; i < live.first.size(); ++i)
+        REQUIRE_MSG (frozen.first[i] == live.first[i] && frozen.second[i] == live.second[i],
+                     "sample " << i << ": " << frozen.first[i] << " vs " << live.first[i]);
+
+    // Without its file in the bank the chain plays, as if never frozen.
+    REQUIRE (render (project, nullptr, frames) == live);
+
+    // A volume lane on the frozen track. Live, the automation node reads the
+    // transport behind 300 samples of inserts, so it acts 300 samples early;
+    // the frozen track has no latency before it and acts on time. Shifting
+    // the live lane by that latency gives the frozen mix exactly.
+    const model::AutomationLane lane { 900, "volume", { { 0, 0.0, model::AutomationInterpolation::Linear },
+                                                        { 40000, -18.0, model::AutomationInterpolation::Linear } } };
+    undo.execute (std::make_unique<model::AddAutomationLane> (frozenId, lane), project);
+    REQUIRE_EQ (project.findTrack (frozenId)->automationLanes.size(), (std::size_t) 1);
+    const auto frozenLane = render (project, &bank, frames);
+
+    {
+        auto unfrozen = project;
+        model::UndoStack scratch;
+        auto shifted = lane;
+
+        for (auto& point : shifted.points)
+            point.sample += 300;
+
+        scratch.execute (std::make_unique<model::SetTrackFreeze> (frozenId, std::nullopt), unfrozen);
+        scratch.execute (std::make_unique<model::SetAutomationLane> (frozenId, shifted), unfrozen);
+        REQUIRE_EQ (scratch.depth(), (std::size_t) 2);
+        REQUIRE (render (unfrozen, nullptr, frames) == frozenLane);
+        REQUIRE (render (unfrozen, nullptr, frames) != live);
+    }
+
+    REQUIRE (undo.undo (project));
+    REQUIRE (render (project, &bank, frames) == frozen);
+
+    // Fader and volume lane stay live on the frozen track; the chain does not.
+    undo.execute (std::make_unique<model::SetTrackGain> (frozenId, -9.0), project);
+    REQUIRE (project.findTrack (frozenId)->gainDb == -9.0);
+    {
+        const auto count = refused.size();
+        undo.execute (std::make_unique<model::SetTrackInserts> (frozenId, std::vector<model::Insert> {}), project);
+        REQUIRE_EQ (refused.size(), count + 1);
+        REQUIRE_EQ (project.findTrack (frozenId)->inserts.size(), (std::size_t) 1);
+    }
+
+    // A tempo change would move the notes under the file: refused.
+    if (auto tempo = makeTempoChange (project, 100.0))
+    {
+        const auto count = refused.size();
+        undo.execute (std::move (tempo), project);
+        REQUIRE_EQ (refused.size(), count + 1);
+        REQUIRE_EQ (refused.back(), std::string ("SetTempo"));
+    }
+
+    REQUIRE (undo.undo (project));   // the -9 dB fader
+    REQUIRE (render (project, &bank, frames) == frozen);
+
+    // Undo unfreezes (the chain is built again), redo freezes again.
+    REQUIRE (undo.undo (project));
+    REQUIRE (! project.findTrack (frozenId)->freeze.has_value());
+    REQUIRE (render (project, &bank, frames) == live);
+    REQUIRE (undo.redo (project));
+    REQUIRE (render (project, &bank, frames) == frozen);
+
+    // Refusals: buses, an already frozen track.
+    REQUIRE (freezeRefusal (project, frozenId) == FreezeRefusal::alreadyFrozen);
+    REQUIRE (freezeRefusal (project, model::masterTrackId) == FreezeRefusal::noTrack);
+    REQUIRE (! makeFreezeRenderProject (project, frozenId).has_value());
 }

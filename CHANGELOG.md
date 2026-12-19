@@ -13,6 +13,18 @@
   root `master` object; older files load unchanged.
 - Right-click a knob on a device card to show that parameter's automation
   lane, on a track or on the master.
+- Track freeze (ADR 0125, schema v30): right-click a track header (or Edit
+  with tracks selected) → Freeze Track renders the track's instrument, MIDI
+  effects, inserts and channel strip, before the fader, to a 32-bit float WAV in
+  `<project> Media/Freeze/` on a background thread, and plays that file
+  instead of the chain. Fader, pan, mute/solo, sends, output and volume/pan
+  lanes stay live; device lanes are baked. The render is latency-compensated
+  and runs on past the last clip until the tail is silent (30 s at most).
+  While frozen, the track's clips, notes and devices are read-only (the
+  status line says so) and the tempo cannot change. Unfreeze Track brings the
+  chain back as it was; both are undoable. A failed render (a plugin that
+  does not load or crashes) leaves the track unfrozen with a message; a
+  missing freeze file opens the track unfrozen.
 
 ### Fixed
 

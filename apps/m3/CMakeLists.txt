@@ -34,6 +34,7 @@ add_library(phree_m3_core STATIC
     src/MidiCC.cpp
     src/RecordingInput.cpp
     src/TakePlan.cpp
+    src/TrackFreeze.cpp
 )
 
 target_include_directories(phree_m3_core PUBLIC src)

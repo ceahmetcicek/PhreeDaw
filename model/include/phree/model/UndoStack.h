@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -9,6 +11,7 @@ namespace phree::model
 {
 
 class Project;
+using TrackId = std::uint64_t;
 
 /**
     A reversible model mutation. This is the only way the model changes
@@ -84,9 +87,21 @@ public:
     [[nodiscard]] std::size_t depth() const noexcept;
     [[nodiscard]] std::size_t redoDepth() const noexcept;
 
+    /// Called with the command's name when execute() refuses a command
+    /// because it would change a frozen track's clips, notes or devices
+    /// (ADR 0125). A refused command is reverted and not pushed, like one
+    /// that failed to apply. executeTransient() refuses silently.
+    std::function<void (const std::string&)> onFrozenEdit;
+
 private:
     std::vector<std::unique_ptr<Command>> undo_;
     std::vector<std::unique_ptr<Command>> redo_;
 };
+
+/// True when `track` stands for the same render in both projects (ADR 0125):
+/// the same clips, notes, instrument, MIDI effects, devices and device lanes.
+/// Name, mixer, routing, CC bindings, volume/pan lanes and the freeze itself
+/// are ignored. False when either project lacks the track.
+[[nodiscard]] bool sameFrozenContent (const Project& a, const Project& b, TrackId track);
 
 } // namespace phree::model

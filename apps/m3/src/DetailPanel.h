@@ -77,6 +77,9 @@ public:
         juce::String trackName;
         juce::String instrumentName;
         bool instrumentPlugin = false;
+
+        /// The track is frozen (ADR 0125): its devices are shown but read-only.
+        bool frozen = false;
         std::vector<InsertRow> inserts;
 
         /// The track's sampler (ADR 0055): shown as the first card when set.

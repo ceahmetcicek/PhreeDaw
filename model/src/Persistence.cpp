@@ -58,7 +58,9 @@ namespace
 /// insert chain, device groups and strip; older projects have none.
 /// Version 29 added optional "automation" inside "master" (ADR 0124): the
 /// master's own lanes; older projects have none.
-constexpr std::uint64_t kSchemaVersion = 29;
+/// Version 30 added the optional per-track "freeze" object (ADR 0125): the
+/// pool entry a frozen track plays and its start; older tracks are unfrozen.
+constexpr std::uint64_t kSchemaVersion = 30;
 constexpr std::uint64_t kOldestReadableVersion = 1;
 
 std::string numberStr (double value)
@@ -1211,6 +1213,10 @@ std::string serialise (const Project& project)
                 out += "      \"pluginState\": \"" + base64Encode (track.pluginState)
                      + "\",\n";
 
+            if (track.freeze.has_value())
+                out += "      \"freeze\": { \"audio\": " + std::to_string (track.freeze->audio)
+                     + ", \"start\": " + std::to_string (track.freeze->start) + " },\n";
+
             out += std::string ("      \"gainDb\": ") + numberStr (track.gainDb) + ",\n";
             out += std::string ("      \"pan\": ") + numberStr (track.pan) + ",\n";
             out += std::string ("      \"mute\": ") + (track.mute ? "true" : "false") + ",\n";
@@ -1790,6 +1796,31 @@ std::optional<Project> deserialise (const std::string& document, std::string& er
 
                 track.pluginState = std::move (*decoded);
             }
+        }
+
+        // Freeze arrived in schemaVersion 30 (ADR 0125) and is optional: only
+        // a frozen track writes it. The pool entry is checked once the pool
+        // has been read, below.
+        if (version->integer >= 30 && trackNode.find ("freeze") != nullptr)
+        {
+            const json::Value* freezeNode = nullptr;
+            TrackFreeze freeze;
+            std::uint64_t audio = 0;
+
+            if (! readObject (trackNode, "freeze", trackWhere, freezeNode, error)
+                || ! readUint (*freezeNode, "audio", trackWhere + " freeze", audio, error)
+                || ! readInt (*freezeNode, "start", trackWhere + " freeze", freeze.start, error))
+                return std::nullopt;
+
+            freeze.audio = audio;
+
+            if (freeze.start < 0 || track.kind != TrackKind::normal)
+            {
+                error = "\"freeze\" in " + trackWhere + " is not valid";
+                return std::nullopt;
+            }
+
+            track.freeze = freeze;
         }
 
         const json::Value* clipArray = nullptr;
@@ -2379,6 +2410,13 @@ std::optional<Project> deserialise (const std::string& document, std::string& er
         error = "invalid routing (output must name a group, sends a return track, no cycles)";
         return std::nullopt;
     }
+
+    for (const auto& track : project.tracks_)
+        if (track.freeze.has_value() && project.findAudioFile (track.freeze->audio) == nullptr)
+        {
+            error = "track " + std::to_string (track.id) + " freeze names a missing audio file";
+            return std::nullopt;
+        }
 
     if (version->integer < 24)
         for (auto& track : project.tracks_)

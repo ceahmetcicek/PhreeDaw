@@ -1262,6 +1262,15 @@ std::unique_ptr<model::Command> makeSampleRateChange (const model::Project& proj
             if (scaled != lane)
                 steps.push_back (std::make_unique<model::SetAutomationLane> (track.id, scaled));
         }
+
+        // A freeze file (ADR 0125) is resampled by the pool like any audio
+        // clip; only where it starts is a timeline position.
+        if (track.freeze.has_value() && track.freeze->start != 0)
+        {
+            auto freeze = *track.freeze;
+            freeze.start = scale (freeze.start);
+            steps.push_back (std::make_unique<model::SetTrackFreeze> (track.id, freeze));
+        }
     }
 
     // The master's lanes (ADR 0124) are timeline positions too.

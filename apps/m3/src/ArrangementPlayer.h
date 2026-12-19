@@ -81,6 +81,12 @@ public:
     /// audio clip whose entry is missing here is silent (missing file).
     using AudioBank = std::map<model::AudioFileId, std::shared_ptr<const dsp::SampleBuffer>>;
 
+    /// The decoded freeze file a frozen track plays (ADR 0125), or null when
+    /// the track is not frozen or its file is not in `audio`; then the live
+    /// chain plays. Message thread.
+    [[nodiscard]] static const std::shared_ptr<const dsp::SampleBuffer>* frozenAudio (
+        const model::Track& track, const AudioBank* audio) noexcept;
+
     /// Message thread, once per active (not bypassed) insert during build()
     /// (ADR 0041). Returns the effect node, or null to leave that insert out
     /// of the path (unknown or failed plugin: the track plays dry).

@@ -475,6 +475,33 @@ void SetTrackStrip::revert (Project& project)
         (void) project.setTrackStrip (track_, oldStrip_);
 }
 
+// ----------------------------------------------------------- SetTrackFreeze
+
+SetTrackFreeze::SetTrackFreeze (TrackId track, std::optional<TrackFreeze> freeze) noexcept
+    : track_ (track), freeze_ (freeze)
+{
+}
+
+void SetTrackFreeze::apply (Project& project)
+{
+    const Track* track = project.findTrack (track_);
+
+    if (track == nullptr)
+    {
+        applied_ = false;
+        return;
+    }
+
+    oldFreeze_ = track->freeze;
+    applied_ = project.setTrackFreeze (track_, freeze_);
+}
+
+void SetTrackFreeze::revert (Project& project)
+{
+    if (applied_)
+        (void) project.setTrackFreeze (track_, oldFreeze_);
+}
+
 // --------------------------------------------------- SetTrackMidiCCBindings
 
 SetTrackMidiCCBindings::SetTrackMidiCCBindings (TrackId track,

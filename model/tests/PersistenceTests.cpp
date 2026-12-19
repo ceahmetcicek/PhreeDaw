@@ -93,7 +93,7 @@ PHREE_TEST (time_signature_is_versioned_and_validated)
     REQUIRE (v2->timeSignature() == (TimeSignature { 7, 8 }));
 
     const std::string bytes = serialise (*v2);
-    REQUIRE_MSG (bytes.find ("\"schemaVersion\": 29") != std::string::npos,
+    REQUIRE_MSG (bytes.find ("\"schemaVersion\": 30") != std::string::npos,
                  "v28 is the current writer version");
     REQUIRE_MSG (bytes.find ("\"timeSignature\"") != std::string::npos,
                  "the meter must be written");
@@ -106,7 +106,7 @@ PHREE_TEST (time_signature_is_versioned_and_validated)
     const auto v1 = deserialise (R"({ "schemaVersion": 1, "tempo": 120, "tracks": [] })", error);
     REQUIRE_MSG (v1.has_value(), "v1 must still load: " << error);
     REQUIRE (v1->timeSignature() == (TimeSignature { 4, 4 }));
-    REQUIRE (serialise (*v1).find ("\"schemaVersion\": 29") != std::string::npos);
+    REQUIRE (serialise (*v1).find ("\"schemaVersion\": 30") != std::string::npos);
 
     // v2 requires the field; v1 may carry an explicit valid meter.
     const auto missing = deserialise (
@@ -360,7 +360,7 @@ PHREE_TEST (markers_are_schema_v5_and_round_trip)
     REQUIRE_EQ (project.markers()[1].id, MarkerId { 2 });
 
     const auto bytes = serialise (project);
-    REQUIRE (bytes.find ("\"schemaVersion\": 29") != std::string::npos);
+    REQUIRE (bytes.find ("\"schemaVersion\": 30") != std::string::npos);
     REQUIRE (bytes.find ("\"markers\"") != std::string::npos);
 
     const auto loaded = deserialise (bytes, error);
@@ -495,7 +495,7 @@ PHREE_TEST (plugin_state_is_schema_v7_and_round_trips)
     REQUIRE (project.findTrack (1)->pluginState == state);
 
     const auto bytes = serialise (project);
-    REQUIRE_MSG (bytes.find ("\"schemaVersion\": 29") != std::string::npos, bytes);
+    REQUIRE_MSG (bytes.find ("\"schemaVersion\": 30") != std::string::npos, bytes);
     REQUIRE (bytes.find ("\"pluginState\"") != std::string::npos);
 
     const auto loaded = deserialise (bytes, error);
@@ -712,7 +712,7 @@ PHREE_TEST (clip_warp_is_schema_v14_validated_and_undoable)
         "patterns": [], "markers": [], "audioFiles": [] })", error);
     REQUIRE_MSG (v13.has_value(), "v13 must load: " << error);
     REQUIRE (v13->findClip (1)->warp == ClipWarp {});
-    REQUIRE (serialise (*v13).find ("\"schemaVersion\": 29") != std::string::npos);
+    REQUIRE (serialise (*v13).find ("\"schemaVersion\": 30") != std::string::npos);
 
     Project project = projectWithEmptyTrack();
     UndoStack stack;
@@ -1209,7 +1209,7 @@ PHREE_TEST (channel_strip_is_schema_v19_and_validated)
     REQUIRE (! v18->tracks()[0].strip.eq.on);
     REQUIRE (! v18->tracks()[0].strip.comp.on);
     REQUIRE (v18->tracks()[0].strip.eq.state.empty());
-    REQUIRE (serialise (*v18).find ("\"schemaVersion\": 29") != std::string::npos);
+    REQUIRE (serialise (*v18).find ("\"schemaVersion\": 30") != std::string::npos);
 
     // v19 writes and reads both devices: on flags and opaque state.
     Project project;
@@ -1296,7 +1296,7 @@ PHREE_TEST (midi_cc_bindings_are_schema_v20_and_validated)
     })", error);
     REQUIRE_MSG (v19.has_value(), "v19 track without midiCC must load: " << error);
     REQUIRE (v19->tracks()[0].midiCCBindings.empty());
-    REQUIRE (serialise (*v19).find ("\"schemaVersion\": 29") != std::string::npos);
+    REQUIRE (serialise (*v19).find ("\"schemaVersion\": 30") != std::string::npos);
 
     // v20 writes and reads the list: controller -> lane parameter.
     Project project;
@@ -1372,7 +1372,7 @@ PHREE_TEST (snapshot_is_schema_v21_and_validated)
     })", error);
     REQUIRE_MSG (v20.has_value(), "v20 without snapshots must load: " << error);
     REQUIRE (v20->snapshots().empty());
-    REQUIRE (serialise (*v20).find ("\"schemaVersion\": 29") != std::string::npos);
+    REQUIRE (serialise (*v20).find ("\"schemaVersion\": 30") != std::string::npos);
     REQUIRE (serialise (*v20).find ("\"snapshots\": []") != std::string::npos);
 
     // v21 writes and reads snapshots: master fader, routing, sends, the insert
@@ -1552,7 +1552,7 @@ PHREE_TEST (track_midi_fx_is_schema_v26_and_undoable)
 
     std::string error;
     const auto bytes = serialise (project);
-    REQUIRE (bytes.find ("\"schemaVersion\": 29") != std::string::npos);
+    REQUIRE (bytes.find ("\"schemaVersion\": 30") != std::string::npos);
     const auto loaded = deserialise (bytes, error);
     REQUIRE_MSG (loaded.has_value(), error);
     REQUIRE_EQ (loaded->findTrack (1)->midiFx, chain);
@@ -1580,7 +1580,7 @@ PHREE_TEST (audio_track_role_is_schema_v24)
 
     std::string error;
     const auto bytes = serialise (project);
-    REQUIRE (bytes.find ("\"schemaVersion\": 29") != std::string::npos);
+    REQUIRE (bytes.find ("\"schemaVersion\": 30") != std::string::npos);
     const auto loaded = deserialise (bytes, error);
     REQUIRE_MSG (loaded.has_value(), error);
     REQUIRE (loaded->findTrack (2)->audioTrack);
@@ -1588,7 +1588,7 @@ PHREE_TEST (audio_track_role_is_schema_v24)
 
     // A v23 file sorts its tracks when it loads: no instrument and named Audio.
     auto old = bytes;
-    old.replace (old.find ("\"schemaVersion\": 29"), 19, "\"schemaVersion\": 23");
+    old.replace (old.find ("\"schemaVersion\": 30"), 19, "\"schemaVersion\": 23");
     old.erase (old.find ("      \"audioTrack\": true,\n"), 27);
     const auto auto_named = old.find ("\"Vocals\"");
     old.replace (auto_named, 8, "\"Audio 1\"");
@@ -1637,7 +1637,7 @@ PHREE_TEST (old_clip_launch_key_is_ignored_and_not_written_back)
 
     // The clip as a v24 file wrote it, launch props and all.
     auto old = serialise (project);
-    old.replace (old.find ("\"schemaVersion\": 29"), 19, "\"schemaVersion\": 24");
+    old.replace (old.find ("\"schemaVersion\": 30"), 19, "\"schemaVersion\": 24");
     const auto loop = old.find ("\"loop\": { \"enabled\"", old.find ("\"placement\""));
     old.insert (loop, "\"launch\": { \"quantize\": \"bar\", \"legato\": false, \"scene\": 2, "
                       "\"followAction\": \"next\", \"followAfterBeats\": 4.0 },\n");
@@ -1765,7 +1765,7 @@ PHREE_TEST (master_devices_are_schema_v28_undoable_and_unique)
     // A v27 file has no master key and loads with an empty master; a "master"
     // that is not an object is a broken v28 document.
     auto v27 = bytes;
-    v27.replace (v27.find ("\"schemaVersion\": 29"), 19, "\"schemaVersion\": 27");
+    v27.replace (v27.find ("\"schemaVersion\": 30"), 19, "\"schemaVersion\": 27");
     const auto old = deserialise (v27, error);
     REQUIRE_MSG (old.has_value(), error);
     REQUIRE (old->masterTrack().inserts.empty());
@@ -1841,7 +1841,7 @@ PHREE_TEST (master_automation_is_schema_v29_undoable_and_restricted)
     // A v28 reader's file: master lanes are not part of v28, so they are not
     // read (the key was not defined then), and the devices still load.
     auto v28 = bytes;
-    v28.replace (v28.find ("\"schemaVersion\": 29"), 19, "\"schemaVersion\": 28");
+    v28.replace (v28.find ("\"schemaVersion\": 30"), 19, "\"schemaVersion\": 28");
     const auto old = deserialise (v28, error);
     REQUIRE_MSG (old.has_value(), error);
     REQUIRE (old->masterTrack().automationLanes.empty());
@@ -1863,4 +1863,185 @@ PHREE_TEST (master_automation_is_schema_v29_undoable_and_restricted)
     stack.execute (std::make_unique<AddAutomationLane> (masterTrackId, volume), project);
     stack.execute (std::make_unique<RemoveAutomationLane> (masterTrackId, 4), project);
     REQUIRE (project.masterTrack().automationLanes.empty());
+}
+
+PHREE_TEST (track_freeze_is_schema_v30_undoable_and_guards_frozen_content)
+{
+    // ADR 0125: a freeze names a pool entry and a start; it is saved as an
+    // optional "freeze" object, undoable, and while it is set the undo stack
+    // refuses edits to what the file stands for.
+    Project project;
+    UndoStack stack;
+    std::vector<std::string> refused;
+    stack.onFrozenEdit = [&refused] (const std::string& name) { refused.push_back (name); };
+
+    Track midi;
+    midi.id = 1;
+    midi.name = "keys";
+    midi.instrument = "bass";
+    stack.execute (std::make_unique<AddTrack> (midi), project);
+
+    Track other;
+    other.id = 2;
+    other.name = "other";
+    stack.execute (std::make_unique<AddTrack> (other), project);
+
+    Track bus;
+    bus.id = 3;
+    bus.name = "bus";
+    bus.kind = TrackKind::group;
+    stack.execute (std::make_unique<AddTrack> (bus), project);
+
+    Pattern pattern;
+    pattern.id = 10;
+    pattern.lengthBeats = 4.0;
+    pattern.notes.push_back ({ 0.0, 1.0, 60, 0.8f });
+    stack.execute (std::make_unique<AddPattern> (pattern), project);
+    stack.execute (std::make_unique<AddClip> (1, phree::test::makeClip (1, 0, 48000)), project);
+    stack.execute (std::make_unique<AddClip> (2, phree::test::makeClip (2, 0, 48000)), project);
+    REQUIRE_EQ (project.clipCount(), (std::size_t) 2);
+
+    const AudioFile file { 7, "keys Media/Freeze/keys freeze.wav", 96000, 48000.0, 2 };
+
+    // Refused: no such pool entry, a bus, a negative start.
+    {
+        const auto depth = stack.depth();
+        stack.execute (std::make_unique<SetTrackFreeze> (1, TrackFreeze { 7, 0 }), project);
+        REQUIRE_EQ (stack.depth(), depth);
+    }
+
+    stack.execute (std::make_unique<AddAudioFile> (file), project);
+
+    for (const auto& [track, freeze] : { std::pair<TrackId, TrackFreeze> { 3, { 7, 0 } },
+                                         std::pair<TrackId, TrackFreeze> { 1, { 7, -1 } },
+                                         std::pair<TrackId, TrackFreeze> { masterTrackId, { 7, 0 } } })
+    {
+        const auto depth = stack.depth();
+        stack.execute (std::make_unique<SetTrackFreeze> (track, freeze), project);
+        REQUIRE_EQ (stack.depth(), depth);
+    }
+
+    const auto unfrozenBytes = serialise (project);
+    REQUIRE (unfrozenBytes.find ("\"freeze\"") == std::string::npos);
+
+    stack.execute (std::make_unique<SetTrackFreeze> (1, TrackFreeze { 7, 480 }), project);
+    REQUIRE ((project.findTrack (1)->freeze == TrackFreeze { 7, 480 }));
+
+    // The frozen track uses the file: the pool entry cannot go.
+    REQUIRE_EQ (project.audioFileUseCount (7), (std::size_t) 1);
+    {
+        const auto depth = stack.depth();
+        stack.execute (std::make_unique<RemoveAudioFile> (7), project);
+        REQUIRE_EQ (stack.depth(), depth);
+    }
+
+    // Saved and reloaded exactly.
+    std::string error;
+    const auto bytes = serialise (project);
+    REQUIRE (bytes.find ("\"schemaVersion\": 30") != std::string::npos);
+    REQUIRE (bytes.find ("\"freeze\": { \"audio\": 7, \"start\": 480 }") != std::string::npos);
+    const auto reloaded = deserialise (bytes, error);
+    REQUIRE_MSG (reloaded.has_value(), error);
+    REQUIRE (*reloaded == project);
+    REQUIRE_EQ (serialise (*reloaded), bytes);
+
+    // A v29 reader never knew the key: it opens unfrozen.
+    {
+        auto v29 = bytes;
+        v29.replace (v29.find ("\"schemaVersion\": 30"), 19, "\"schemaVersion\": 29");
+        const auto old = deserialise (v29, error);
+        REQUIRE_MSG (old.has_value(), error);
+        REQUIRE (! old->findTrack (1)->freeze.has_value());
+    }
+
+    // A freeze naming an entry the pool does not have is refused, not dropped.
+    {
+        auto broken = bytes;
+        broken.replace (broken.find ("\"audio\": 7"), 10, "\"audio\": 8");
+        REQUIRE (! deserialise (broken, error).has_value());
+    }
+
+    // Refused while frozen: devices, clips, notes, device lanes, tempo.
+    const auto refusedNow = [&] (std::unique_ptr<Command> command)
+    {
+        const auto before = serialise (project);
+        const auto depth = stack.depth();
+        const auto count = refused.size();
+        stack.execute (std::move (command), project);
+        return stack.depth() == depth && refused.size() == count + 1 && serialise (project) == before;
+    };
+
+    REQUIRE (refusedNow (std::make_unique<SetTrackInserts> (1, std::vector<Insert> { { 50, "phly:verb", false, "" } })));
+    REQUIRE (refusedNow (std::make_unique<SetTrackInstrument> (1, "kick")));
+    REQUIRE (refusedNow (std::make_unique<MoveClip> (1, 960)));
+    REQUIRE (refusedNow (std::make_unique<RemoveClip> (1)));
+    REQUIRE (refusedNow (std::make_unique<AddClip> (1, phree::test::makeClip (3, 96000, 1000))));
+    auto edited = pattern;
+    edited.notes.front().pitch = 62;
+    REQUIRE (refusedNow (std::make_unique<SetPattern> (edited)));
+    REQUIRE (refusedNow (std::make_unique<AddAutomationLane> (1, AutomationLane { 20, "insert:50:mix", {} })));
+    REQUIRE_EQ (refused.front(), std::string ("SetTrackInserts"));
+
+    // Live on a frozen track: name, mixer, volume/pan lanes, routing.
+    const auto allowed = [&] (std::unique_ptr<Command> command)
+    {
+        const auto depth = stack.depth();
+        stack.execute (std::move (command), project);
+        return stack.depth() == depth + 1;
+    };
+
+    REQUIRE (allowed (std::make_unique<SetTrackName> (1, "frozen keys")));
+    REQUIRE (allowed (std::make_unique<SetTrackGain> (1, -6.0)));
+    REQUIRE (allowed (std::make_unique<SetTrackPan> (1, 0.5)));
+    REQUIRE (allowed (std::make_unique<SetTrackMute> (1, true)));
+    REQUIRE (allowed (std::make_unique<AddAutomationLane> (1, AutomationLane { 21, "volume", { { 0, -3.0, AutomationInterpolation::Linear } } })));
+    REQUIRE (allowed (std::make_unique<SetTrackOutput> (1, 3)));
+
+    // Other tracks are not frozen: their clips still move.
+    REQUIRE (allowed (std::make_unique<MoveClip> (2, 960)));
+
+    // The sample rate rescales everything at once, freeze start included.
+    std::vector<std::unique_ptr<Command>> rate;
+    rate.push_back (std::make_unique<SetSampleRate> (96000.0));
+    rate.push_back (std::make_unique<SetPlacement> (1, Placement { 0, 96000, 0 }));
+    rate.push_back (std::make_unique<SetTrackFreeze> (1, TrackFreeze { 7, 960 }));
+    REQUIRE (allowed (std::make_unique<CommandGroup> ("SetSampleRate", std::move (rate))));
+    REQUIRE ((project.findTrack (1)->freeze == TrackFreeze { 7, 960 }));
+    REQUIRE (stack.undo (project));
+    REQUIRE ((project.findTrack (1)->freeze == TrackFreeze { 7, 480 }));
+
+    // Unfreezing in the same step as an edit is allowed: the freeze changed.
+    std::vector<std::unique_ptr<Command>> both;
+    both.push_back (std::make_unique<SetTrackFreeze> (1, std::nullopt));
+    both.push_back (std::make_unique<RemoveAudioFile> (7));
+    both.push_back (std::make_unique<SetTrackInstrument> (1, "kick"));
+    REQUIRE (allowed (std::make_unique<CommandGroup> ("UnfreezeTrack", std::move (both))));
+    REQUIRE (! project.findTrack (1)->freeze.has_value());
+    REQUIRE (project.findAudioFile (7) == nullptr);
+
+    // Undo brings the freeze and its pool entry back; the guard holds again.
+    REQUIRE (stack.undo (project));
+    REQUIRE ((project.findTrack (1)->freeze == TrackFreeze { 7, 480 }));
+    REQUIRE (project.findAudioFile (7) != nullptr);
+    REQUIRE (refusedNow (std::make_unique<SetTrackInstrument> (1, "kick")));
+
+    // A deleted frozen track takes its freeze along; undo restores both.
+    REQUIRE (allowed (std::make_unique<RemoveTrack> (1)));
+    REQUIRE_EQ (project.audioFileUseCount (7), (std::size_t) 0);
+    REQUIRE (stack.undo (project));
+    REQUIRE ((project.findTrack (1)->freeze == TrackFreeze { 7, 480 }));
+
+    // sameFrozenContent ignores the mixer and the freeze, not the notes.
+    Project copy = project;
+    UndoStack scratch;
+    scratch.execute (std::make_unique<SetTrackFreeze> (1, std::nullopt), copy);
+    scratch.execute (std::make_unique<SetTrackGain> (1, 3.0), copy);
+    REQUIRE (sameFrozenContent (project, copy, 1));
+    scratch.execute (std::make_unique<SetPattern> (edited), copy);
+    REQUIRE (! sameFrozenContent (project, copy, 1));
+    REQUIRE (! sameFrozenContent (project, copy, 99));
+
+    // Undone to the start: unfrozen, byte for byte.
+    while (stack.undo (project)) {}
+    REQUIRE (project.tracks().empty());
 }

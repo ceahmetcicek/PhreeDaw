@@ -216,6 +216,12 @@ std::size_t Project::audioFileUseCount (AudioFileId id) const noexcept
                 ++count;
     }
 
+    // A frozen track plays its freeze file (ADR 0125): removing it would
+    // leave the track with nothing to play.
+    for (const auto& track : tracks_)
+        if (track.freeze.has_value() && track.freeze->audio == id)
+            ++count;
+
     return count;
 }
 
@@ -1334,6 +1340,25 @@ bool Project::setTrackSend (TrackId id, TrackId target, double gain) noexcept
     else
         track.sends.insert (it, Send { target, gain });
 
+    return true;
+}
+
+bool Project::setTrackFreeze (TrackId id, std::optional<TrackFreeze> freeze)
+{
+    const auto it = trackIndex_.find (id);
+
+    if (it == trackIndex_.end())
+        return false;
+
+    Track& track = tracks_[it->second];
+
+    if (track.kind != TrackKind::normal)
+        return false;
+
+    if (freeze.has_value() && (freeze->start < 0 || findAudioFile (freeze->audio) == nullptr))
+        return false;
+
+    track.freeze = freeze;
     return true;
 }
 

@@ -8,6 +8,7 @@
 #include "RecordingInput.h"
 #include "SessionSave.h"
 #include "TakePlan.h"
+#include "TrackFreeze.h"
 #include "PatternEdit.h"
 #include "ProjectMedia.h"
 #include "ProjectClose.h"
@@ -1028,6 +1029,7 @@ MainComponent::MainComponent()
         mixerSetGain (id, db, commit);
     };
     arrangementView_.onTrackMenu = [this] (int track) { showTrackMenu (track); };
+    watchFrozenEdits();
     arrangementView_.onTrackSelected = [this] (int track) { selectTrack (track); };
     arrangementView_.onMasterSelected = [this] { selectMaster(); };
     arrangementView_.onMasterMenu = [this] { showMasterMenu(); };
@@ -1547,6 +1549,7 @@ MainComponent::MainComponent()
 
     syncTempoControl();
 
+    unfreezeMissingFiles();   // ADR 0125: before the first build
     rebuildArrangement();
     showView (View::arrangement);
     refreshTransport();
@@ -1583,6 +1586,7 @@ MainComponent::~MainComponent()
 
     releaseAudioWriters();
     recordThread_.stopThread (2000);
+    cancelFreeze();   // its thread drives the shared hosts and modules
     keyboardState_.removeListener (this);
     stopTimer();
     deviceManager_.removeChangeListener (this);
@@ -2390,6 +2394,11 @@ void MainComponent::refreshClips()
 
 void MainComponent::rebuildArrangement()
 {
+    // A freeze render drives the shared hosts and rack modules from its own
+    // thread (ADR 0125): no second player until it is done, then one rebuild.
+    if (freezeJob_ != nullptr)
+        return;
+
     // Everything the old engine does not share happens first, while it still
     // plays: it holds its own copies of notes and samples, and decoding a new
     // file or rendering a warp can take far longer than any gap should.
@@ -2639,7 +2648,7 @@ void MainComponent::rebuildArrangement()
     instrumentKeys_ = std::move (builtKeys);
 
     if (built)
-        attachParamLanes (*player, sandboxTargets);
+        attachParamLanes (*player, sandboxTargets, session_.project);
 
     if (! missingAudio.isEmpty() || ! missingSampleFiles_.isEmpty())
     {
@@ -2798,6 +2807,7 @@ void MainComponent::refreshDetailPanel()
     if (const auto* track = detailTrack())
     {
         state.trackName = juce::String (track->name);
+        state.frozen = track->freeze.has_value();
         state.instrumentPlugin = isPluginInstrumentKey (track->instrument);
         state.instrumentName = track->id == model::masterTrackId
             ? juce::String (TRANS ("master - every track ends here; its devices work on the whole mix"))
@@ -3917,16 +3927,20 @@ namespace
 }
 
 void MainComponent::attachParamLanes (ArrangementPlayer& player,
-                                      const SandboxParamTargets& sandboxTargets)
+                                      const SandboxParamTargets& sandboxTargets,
+                                      const model::Project& project)
 {
     // Every track's lanes, then the master's (ADR 0124): its device lanes use
-    // the same "insert:" names and the same rack modules.
+    // the same "insert:" names and the same rack modules. A frozen track's
+    // device lanes are in its file (ADR 0125); its volume/pan lanes are the
+    // automation node's, not these.
     std::vector<const model::Track*> owners;
 
-    for (const auto& track : session_.project.tracks())
-        owners.push_back (&track);
+    for (const auto& track : project.tracks())
+        if (! track.freeze.has_value())
+            owners.push_back (&track);
 
-    owners.push_back (&session_.project.masterTrack());
+    owners.push_back (&project.masterTrack());
 
     for (const auto* owner : owners)
         for (const auto& lane : owner->automationLanes)
@@ -6511,6 +6525,18 @@ void MainComponent::showTrackMenu (int track)
 
     menu.addSubMenu (TRANS ("Automation"), automation);
 
+    // Track freeze (ADR 0125): the live chain is rendered to a file and the
+    // file plays instead; unfreezing brings the chain back untouched.
+    if (isNormal)
+    {
+        menu.addSeparator();
+
+        if (tracks[(std::size_t) track].freeze.has_value())
+            menu.addItem (207, TRANS ("Unfreeze Track"));
+        else
+            menu.addItem (206, TRANS ("Freeze Track"), freezeJob_ == nullptr);
+    }
+
     menu.addSeparator();
     menu.addItem (205, TRANS ("Rename  (double-click the name)"));
     menu.addItem (200, TRANS ("Delete track"),
@@ -6762,6 +6788,18 @@ void MainComponent::showTrackMenu (int track)
             const auto& type = plugins[(std::size_t) (result - 1000)];
             applyTrackEdit (instrumentChange (index, PluginRack::keyFor (type)),
                             "track: " + name + " plays " + type.name);
+            return;
+        }
+
+        if (result == 206)
+        {
+            freezeTracks ({ trackId });
+            return;
+        }
+
+        if (result == 207)
+        {
+            unfreezeTracks ({ trackId });
             return;
         }
 
@@ -8505,8 +8543,11 @@ void MainComponent::showAbout()
 void MainComponent::adoptSession (SessionProject project)
 {
     closePianoRoll();
+    cancelFreeze();   // a render of the old project has nowhere to land
     session_ = std::move (project);
     undo_ = model::UndoStack {};
+    watchFrozenEdits();
+    unfreezeMissingFiles();
 
     // A new project may be autosaved again: the suppression after "Don't
     // Save" belonged to the project that is gone.
@@ -8708,10 +8749,30 @@ void MainComponent::showEditMenu()
             addMenuItem (menu, (int) i + 1, entries[i].text, entries[i].keys, entries[i].enabled);
     }
 
+    // Track freeze (ADR 0125), for the selected track(s). No shortcut.
+    bool canFreeze = false;
+    bool canUnfreeze = false;
+
+    for (const auto id : selectedTrackIds())
+        if (const auto* track = session_.project.findTrack (id);
+            track != nullptr && track->kind == model::TrackKind::normal)
+        {
+            canFreeze = canFreeze || ! track->freeze.has_value();
+            canUnfreeze = canUnfreeze || track->freeze.has_value();
+        }
+
+    menu.addSeparator();
+    menu.addItem (1001, TRANS ("Freeze Track"), canFreeze && freezeJob_ == nullptr);
+    menu.addItem (1002, TRANS ("Unfreeze Track"), canUnfreeze);
+
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&editButton_),
                         [this, entries] (int result)
                         {
-                            if (result > 0 && result <= (int) entries.size())
+                            if (result == 1001)
+                                freezeTracks (selectedTrackIds());
+                            else if (result == 1002)
+                                unfreezeTracks (selectedTrackIds());
+                            else if (result > 0 && result <= (int) entries.size())
                                 keyPressed (entries[(std::size_t) result - 1].press);
                         });
 }
@@ -9072,7 +9133,10 @@ bool MainComponent::saveProjectBundle (const juce::File& sourceFile,
     // holds the previous relative path, which would resolve inside the *new*
     // bundle. Copying in place keeps every old path valid, so history stays.
     if (report.files > 0 && targetFile.getParentDirectory() != sourceFile.getParentDirectory())
+    {
         undo_ = model::UndoStack {};
+        watchFrozenEdits();
+    }
 
     setProjectFile (targetFile);
 
@@ -9250,8 +9314,92 @@ juce::String MainComponent::exportMixdown (const juce::File& file,
     refreshContent();
 
     std::vector<sandbox::HostProcess*> hosts;
-    SandboxParamTargets exportTargets;
     juce::String pluginError;
+    (void) audioPool_.sync (renderProject, sampleRate_, sessionFile());
+    juce::String result;
+    std::vector<float> left, right;
+
+    {
+        ArrangementPlayer player;
+        player.prepare (sampleRate_, maxBlock_);
+
+        const bool exportBuilt = buildOfflinePlayer (player, renderProject, hosts, pluginError, false);
+
+        if (! exportBuilt)
+        {
+            result = TRANS ("export: the project could not be rendered, a clip has a bad position or its content is missing");
+        }
+        else if (player.lengthSamples() <= 0)
+        {
+            result = TRANS ("export: the arrangement is empty");
+        }
+        else
+        {
+            // Whole song: two seconds after the last clip for releases and
+            // reverb tails. A region (the loop, or a time selection — ADR
+            // 0081) renders exactly that span, so it repeats seamlessly when
+            // the file is looped.
+            const bool inRegion = region.has_value() && region->end > region->start;
+            const std::int64_t from = inRegion ? region->start : 0;
+            const auto frames = inRegion ? region->end - region->start
+                                         : player.lengthSamples() + (std::int64_t) std::llround (sampleRate_ * 2.0);
+            juce::String abortReason;
+
+            // The render outruns the hosts, which fill their rings at their
+            // own pace: wait until each has rendered what was published.
+            const auto waitForHosts = [&]
+            {
+                for (auto* host : hosts)
+                {
+                    const auto deadline = juce::Time::getMillisecondCounter() + 5000;
+
+                    while (host->renderedSamples() < host->publishedHead())
+                    {
+                        if (! host->isAlive())
+                        {
+                            abortReason = TRANS ("a plugin host crashed");
+                            return false;
+                        }
+
+                        if (juce::Time::getMillisecondCounter() > deadline)
+                        {
+                            abortReason = TRANS ("a plugin host stopped responding");
+                            return false;
+                        }
+
+                        juce::Thread::sleep (1);
+                    }
+                }
+
+                return true;
+            };
+
+            const juce::ScopedNoDenormals noDenormals;
+
+            if (! renderOffline (player, from, frames, maxBlock_, left, right, waitForHosts))
+                result = "export: aborted, " + (abortReason.isNotEmpty() ? abortReason
+                                                                          : TRANS ("render failed"));
+        }
+    }
+
+    if (result.isEmpty())
+        result = writeAudioFile (file, left, right);
+
+    // Back to live playback with a fresh player over the same hosts.
+    phlyRack_.forgetLive();   // the render reset the modules for its own block size
+    rebuildArrangement();
+
+    if (pluginError.isNotEmpty() && result.startsWith ("export: wrote"))
+        result += "  ·  "_u + TRANS ("plugin: {errors}").replace ("{errors}", pluginError);
+
+    return result;
+}
+
+bool MainComponent::buildOfflinePlayer (ArrangementPlayer& player, const model::Project& renderProject,
+                                        std::vector<sandbox::HostProcess*>& hosts,
+                                        juce::String& pluginError, bool withStrips)
+{
+    SandboxParamTargets exportTargets;
     const auto makeInstrument = [&] (const model::Track& track) -> std::unique_ptr<NoteInstrument>
     {
         if (isSampleInstrumentKey (track.instrument))
@@ -9354,97 +9502,508 @@ juce::String MainComponent::exportMixdown (const juce::File& file,
         return node;
     };
 
-    (void) audioPool_.sync (renderProject, sampleRate_, sessionFile());
-    juce::String result;
-    std::vector<float> left, right;
-
+    // Fixed channel strip (ADR 0082): the same rack modules as live playback.
+    const auto stripFactory = [this] (const model::Track& track, model::StripSlot slot)
+        -> std::unique_ptr<engine::AudioNode>
     {
-        ArrangementPlayer player;
-        player.prepare (sampleRate_, maxBlock_);
+        if (auto* module = phlyRack_.moduleFor (track.id, slot, track.strip.device (slot)))
+            return std::make_unique<PhlyModuleNode> (*module);
 
-        // The MIDI effects and the arpeggiator wrap whatever the track plays
-        // (ADR 0106). Without any the instrument goes in untouched, so such a
-        // track renders as before.
-        const auto factory = [this, &makeInstrument, tempo = renderProject.tempo()] (const model::Track& track)
-            -> std::unique_ptr<NoteInstrument>
-        {
-            return withMidiFx (makeInstrument (track), track, tempo);
-        };
+        return nullptr;
+    };
 
-        const bool exportBuilt = player.build (renderProject, session_.bank, factory,
-                                               &audioPool_.bank(), insertFactory, &audioPool_.warpBank());
+    // The MIDI effects and the arpeggiator wrap whatever the track plays
+    // (ADR 0106). Without any the instrument goes in untouched, so such a
+    // track renders as before.
+    const auto factory = [this, &makeInstrument, tempo = renderProject.tempo()] (const model::Track& track)
+        -> std::unique_ptr<NoteInstrument>
+    {
+        return withMidiFx (makeInstrument (track), track, tempo);
+    };
 
-        if (exportBuilt)
-            attachParamLanes (player, exportTargets);
+    const bool built = player.build (renderProject, session_.bank, factory,
+                                     &audioPool_.bank(), insertFactory, &audioPool_.warpBank(),
+                                     withStrips ? StripFactory (stripFactory) : StripFactory {});
 
-        if (! exportBuilt)
-        {
-            result = TRANS ("export: the project could not be rendered, a clip has a bad position or its content is missing");
-        }
-        else if (player.lengthSamples() <= 0)
-        {
-            result = TRANS ("export: the arrangement is empty");
-        }
-        else
-        {
-            // Whole song: two seconds after the last clip for releases and
-            // reverb tails. A region (the loop, or a time selection — ADR
-            // 0081) renders exactly that span, so it repeats seamlessly when
-            // the file is looped.
-            const bool inRegion = region.has_value() && region->end > region->start;
-            const std::int64_t from = inRegion ? region->start : 0;
-            const auto frames = inRegion ? region->end - region->start
-                                         : player.lengthSamples() + (std::int64_t) std::llround (sampleRate_ * 2.0);
-            juce::String abortReason;
+    if (built)
+        attachParamLanes (player, exportTargets, renderProject);
 
-            // The render outruns the hosts, which fill their rings at their
-            // own pace: wait until each has rendered what was published.
-            const auto waitForHosts = [&]
-            {
-                for (auto* host : hosts)
-                {
-                    const auto deadline = juce::Time::getMillisecondCounter() + 5000;
+    return built;
+}
 
-                    while (host->renderedSamples() < host->publishedHead())
-                    {
-                        if (! host->isAlive())
-                        {
-                            abortReason = TRANS ("a plugin host crashed");
-                            return false;
-                        }
+// ------------------------------------------------------------ track freeze
 
-                        if (juce::Time::getMillisecondCounter() > deadline)
-                        {
-                            abortReason = TRANS ("a plugin host stopped responding");
-                            return false;
-                        }
+/// One freeze render (ADR 0125). Built on the message thread, rendered and
+/// written on its own thread, collected by pollFreeze(). The thread only
+/// touches what is in here plus the shared hosts and rack modules the player
+/// was built over; no live player exists while it runs.
+struct MainComponent::FreezeJob final : public juce::Thread
+{
+    enum class Abort { none, cancelled, hostCrashed, hostStalled, renderFailed, writeFailed };
 
-                        juce::Thread::sleep (1);
-                    }
-                }
+    FreezeJob() : juce::Thread ("PhreeDaw freeze") {}
 
-                return true;
-            };
-
-            const juce::ScopedNoDenormals noDenormals;
-
-            if (! renderOffline (player, from, frames, maxBlock_, left, right, waitForHosts))
-                result = "export: aborted, " + (abortReason.isNotEmpty() ? abortReason
-                                                                          : TRANS ("render failed"));
-        }
+    ~FreezeJob() override
+    {
+        stopThread (15000);
     }
 
-    if (result.isEmpty())
-        result = writeAudioFile (file, left, right);
+    void run() override
+    {
+        const juce::ScopedNoDenormals noDenormals;
 
-    // Back to live playback with a fresh player over the same hosts.
-    phlyRack_.forgetLive();   // the render reset the modules for its own block size
+        const bool rendered = renderFreeze (*player, sampleRate, blockSize, render,
+                                            [this] (std::int64_t done, std::int64_t expected)
+        {
+            progress.store (expected > 0 ? std::min (0.99, (double) done / (double) expected) : 0.0,
+                            std::memory_order_relaxed);
+
+            if (threadShouldExit())
+            {
+                abort = Abort::cancelled;
+                return false;
+            }
+
+            return waitForHosts();
+        });
+
+        if (! rendered && abort == Abort::none)
+            abort = Abort::renderFailed;
+
+        if (rendered && ! render.left.empty() && ! write())
+            abort = Abort::writeFailed;
+
+        finished.store (true, std::memory_order_release);
+    }
+
+    /// The render outruns the hosts, which fill their rings at their own
+    /// pace: wait until each has rendered what was published (as the export).
+    bool waitForHosts()
+    {
+        for (auto* host : hosts)
+        {
+            const auto deadline = juce::Time::getMillisecondCounter() + 5000;
+
+            while (host->renderedSamples() < host->publishedHead())
+            {
+                if (! host->isAlive())
+                {
+                    abort = Abort::hostCrashed;
+                    return false;
+                }
+
+                if (juce::Time::getMillisecondCounter() > deadline)
+                {
+                    abort = Abort::hostStalled;
+                    return false;
+                }
+
+                if (threadShouldExit())
+                {
+                    abort = Abort::cancelled;
+                    return false;
+                }
+
+                juce::Thread::sleep (1);
+            }
+        }
+
+        return true;
+    }
+
+    /// 32-bit float at the engine rate: the pool reads it back sample for
+    /// sample, so the frozen track plays exactly what was rendered.
+    bool write()
+    {
+        juce::WavAudioFormat wav;
+        std::unique_ptr<juce::OutputStream> stream = file.createOutputStream();
+
+        if (stream == nullptr)
+            return false;
+
+        auto writer = wav.createWriterFor (stream, juce::AudioFormatWriter::Options {}
+                                                       .withSampleRate (sampleRate)
+                                                       .withNumChannels (2)
+                                                       .withBitsPerSample (32));   // WAV 32-bit is IEEE float
+
+        if (writer == nullptr)
+            return false;
+
+        const float* channels[] = { render.left.data(), render.right.data() };
+        const bool ok = writer->writeFromFloatArrays (channels, 2, (int) render.left.size());
+        writer.reset();
+        return ok;
+    }
+
+    model::TrackId track = 0;
+    juce::String trackName;
+    model::Project project;   // the render copy; the player was built from it
+    model::Project before;    // the session when it started: a stale render is dropped
+    std::unique_ptr<ArrangementPlayer> player;
+    std::vector<sandbox::HostProcess*> hosts;
+    double sampleRate = 48000.0;
+    int blockSize = 512;
+    juce::File file;
+    FreezeRender render;
+    Abort abort = Abort::none;
+    std::atomic<double> progress { 0.0 };
+    std::atomic<bool> finished { false };
+};
+
+std::vector<model::TrackId> MainComponent::selectedTrackIds() const
+{
+    const auto& tracks = session_.project.tracks();
+    auto selection = arrangementView_.selectedTracks();
+
+    if (selection.empty() && lastTrack_ >= 0)
+        selection.push_back (lastTrack_);
+
+    std::vector<model::TrackId> ids;
+
+    for (const auto index : selection)
+        if (index >= 0 && index < (int) tracks.size())
+            ids.push_back (tracks[(std::size_t) index].id);
+
+    return ids;
+}
+
+void MainComponent::freezeTracks (const std::vector<model::TrackId>& tracks)
+{
+    for (const auto id : tracks)
+        if (const auto* track = session_.project.findTrack (id);
+            track != nullptr && ! track->freeze.has_value()
+            && std::find (freezeQueue_.begin(), freezeQueue_.end(), id) == freezeQueue_.end())
+            freezeQueue_.push_back (id);
+
+    startNextFreeze();
+}
+
+void MainComponent::unfreezeTracks (const std::vector<model::TrackId>& tracks)
+{
+    std::vector<std::unique_ptr<model::Command>> steps;
+    juce::StringArray names;
+
+    for (const auto id : tracks)
+    {
+        const auto* track = session_.project.findTrack (id);
+
+        if (track == nullptr || ! track->freeze.has_value())
+            continue;
+
+        names.add (juce::String (track->name));
+        steps.push_back (std::make_unique<model::SetTrackFreeze> (id, std::nullopt));
+
+        // The pool entry goes with the last user of it; the file stays on
+        // disk, so undo brings the freeze straight back.
+        if (session_.project.audioFileUseCount (track->freeze->audio) == 1)
+            steps.push_back (std::make_unique<model::RemoveAudioFile> (track->freeze->audio));
+    }
+
+    if (steps.empty())
+    {
+        statusText_ = TRANS ("unfreeze: no frozen track selected");
+        updateStatus();
+        return;
+    }
+
+    const auto depth = undo_.depth();
+    undo_.execute (std::make_unique<model::CommandGroup> ("UnfreezeTrack", std::move (steps)),
+                   session_.project);
+
+    if (undo_.depth() == depth)
+        return;
+
+    afterFreezeChange();
+    statusText_ = TRANS ("unfreeze: {tracks} play their devices again")
+                      .replace ("{tracks}", names.joinIntoString (", "));
+    updateStatus();
+}
+
+void MainComponent::afterFreezeChange()
+{
     rebuildArrangement();
+    phlyRack_.syncStates (session_.project);
+    syncStripEditor();
+    refreshMixer();
+    refreshDetailPanel();
+    arrangementView_.repaint();
+}
 
-    if (pluginError.isNotEmpty() && result.startsWith ("export: wrote"))
-        result += "  ·  "_u + TRANS ("plugin: {errors}").replace ("{errors}", pluginError);
+void MainComponent::startNextFreeze()
+{
+    while (freezeJob_ == nullptr && ! freezeQueue_.empty())
+    {
+        const auto id = freezeQueue_.front();
+        freezeQueue_.erase (freezeQueue_.begin());
 
-    return result;
+        const auto* track = session_.project.findTrack (id);
+
+        if (track == nullptr)
+            continue;
+
+        const auto name = juce::String (track->name);
+        const auto refuse = [this, &name] (const juce::String& reason)
+        {
+            statusText_ = TRANS ("freeze: {track} cannot be frozen, {reason}")
+                              .replace ("{track}", name)
+                              .replace ("{reason}", reason);
+            updateStatus();
+        };
+
+        switch (freezeRefusal (session_.project, id))
+        {
+            case FreezeRefusal::none: break;
+            case FreezeRefusal::noTrack:       refuse (TRANS ("the track is gone")); continue;
+            case FreezeRefusal::notNormal:     refuse (TRANS ("it is a group or return track")); continue;
+            case FreezeRefusal::alreadyFrozen: refuse (TRANS ("it is already frozen")); continue;
+            case FreezeRefusal::noClips:       refuse (TRANS ("it has no clips")); continue;
+            case FreezeRefusal::sidechain:     refuse (TRANS ("its sidechain compressor listens to another track")); continue;
+        }
+
+        auto copy = makeFreezeRenderProject (session_.project, id);
+        const auto folder = projectMediaDirectory (sessionFile()).getChildFile ("Freeze");
+
+        if (! copy.has_value() || ! folder.createDirectory())
+        {
+            refuse (copy.has_value() ? TRANS ("cannot write {file}").replace ("{file}", folder.getFullPathName())
+                                     : TRANS ("render failed"));
+            continue;
+        }
+
+        // The render takes the live player's place, like an export: the
+        // sandboxed hosts and rack modules are only ever driven by one player.
+        if (audioCallbackAttached_)
+        {
+            deviceManager_.removeAudioCallback (this);
+            audioCallbackAttached_ = false;
+        }
+
+        playing_ = false;
+        arrangementReady_.store (false, std::memory_order_relaxed);
+        arrangement_.reset();
+        refreshContent();
+        (void) audioPool_.sync (session_.project, sampleRate_, sessionFile());
+
+        auto job = std::make_unique<FreezeJob>();
+        job->track = id;
+        job->trackName = name;
+        job->project = std::move (*copy);
+        job->before = session_.project;
+        job->sampleRate = sampleRate_;
+        job->blockSize = maxBlock_;
+        job->file = folder.getNonexistentChildFile (juce::File::createLegalFileName (name) + " freeze",
+                                                    ".wav", false);
+        job->player = std::make_unique<ArrangementPlayer>();
+        job->player->prepare (sampleRate_, maxBlock_);
+
+        juce::String pluginError;
+        const bool built = buildOfflinePlayer (*job->player, job->project, job->hosts, pluginError, true);
+
+        // A device that did not load would be missing from the file: the
+        // track stays live instead (ADR 0125).
+        if (! built || pluginError.isNotEmpty())
+        {
+            job.reset();
+            phlyRack_.forgetLive();
+            rebuildArrangement();
+            statusText_ = TRANS ("freeze: {track} stays unfrozen, {reason}")
+                              .replace ("{track}", name)
+                              .replace ("{reason}", built ? pluginError
+                                                          : TRANS ("a clip has a bad position or its content is missing"));
+            updateStatus();
+            continue;
+        }
+
+        freezeJob_ = std::move (job);
+        freezeJob_->startThread();
+        statusText_ = TRANS ("freeze: rendering {track}  {percent}%")
+                          .replace ("{track}", name)
+                          .replace ("{percent}", "0");
+        updateStatus();
+    }
+}
+
+void MainComponent::pollFreeze()
+{
+    if (freezeNotice_.isNotEmpty())
+    {
+        statusText_ = statusText_.isNotEmpty() ? statusText_ + "  ·  "_u + freezeNotice_ : freezeNotice_;
+        freezeNotice_.clear();
+        updateStatus();
+    }
+
+    if (frozenEditRefused_)
+    {
+        // A refused edit may already have reached a knob or the piano roll:
+        // put every editor back on the model.
+        frozenEditRefused_ = false;
+        phlyRack_.syncStates (session_.project);
+        syncStripEditor();
+        refreshPianoRoll();
+        refreshDetailPanel();
+        arrangementView_.repaint();
+        statusText_ = frozenEditCommand_ == "SetTempo"
+                          ? TRANS ("tempo: unfreeze the frozen tracks first, their files are rendered at this tempo")
+                          : TRANS ("frozen track: unfreeze it to edit its clips, notes or devices");
+        updateStatus();
+    }
+
+    if (freezeJob_ == nullptr)
+        return;
+
+    if (! freezeJob_->finished.load (std::memory_order_acquire))
+    {
+        const auto percent = juce::String ((int) std::lround (freezeJob_->progress.load (std::memory_order_relaxed) * 100.0));
+        const auto text = TRANS ("freeze: rendering {track}  {percent}%")
+                              .replace ("{track}", freezeJob_->trackName)
+                              .replace ("{percent}", percent);
+
+        if (text != statusText_)
+        {
+            statusText_ = text;
+            updateStatus();
+        }
+
+        return;
+    }
+
+    auto job = std::move (freezeJob_);
+    job->stopThread (1000);
+    job->player.reset();        // nodes over the shared hosts and modules go first
+    phlyRack_.forgetLive();     // the render reset the modules for its own block size
+
+    const auto name = job->trackName;
+    juce::String result;
+    bool frozen = false;
+
+    using Abort = FreezeJob::Abort;
+
+    if (job->abort != Abort::none)
+    {
+        const auto reason = job->abort == Abort::hostCrashed  ? TRANS ("a plugin host crashed")
+                          : job->abort == Abort::hostStalled  ? TRANS ("a plugin host stopped responding")
+                          : job->abort == Abort::cancelled    ? TRANS ("cancelled")
+                          : job->abort == Abort::writeFailed  ? TRANS ("cannot write {file}").replace ("{file}", job->file.getFullPathName())
+                                                              : TRANS ("render failed");
+        result = TRANS ("freeze: {track} stays unfrozen, {reason}")
+                     .replace ("{track}", name)
+                     .replace ("{reason}", reason);
+    }
+    else if (job->render.left.empty())
+    {
+        result = TRANS ("freeze: {track} is silent, nothing to freeze").replace ("{track}", name);
+    }
+    else if (session_.project.findTrack (job->track) == nullptr
+             || ! model::sameFrozenContent (job->before, session_.project, job->track))
+    {
+        result = TRANS ("freeze: {track} changed while it rendered, freeze it again").replace ("{track}", name);
+    }
+    else
+    {
+        juce::String error;
+        const auto stored = collectProjectMedia (sessionFile(), job->file, "Freeze", error);
+
+        model::AudioFileId poolId = 1;
+
+        for (const auto& file : session_.project.audioFiles())
+            poolId = std::max (poolId, file.id + 1);
+
+        model::AudioFile file;
+        file.id = poolId;
+        file.path = stored.toStdString();
+        file.lengthSamples = (std::int64_t) job->render.left.size();
+        file.sampleRate = job->sampleRate;
+        file.channels = 2;
+
+        std::vector<std::unique_ptr<model::Command>> steps;
+        steps.push_back (std::make_unique<model::AddAudioFile> (file));
+        steps.push_back (std::make_unique<model::SetTrackFreeze> (
+            job->track, model::TrackFreeze { poolId, job->render.start }));
+
+        const auto depth = undo_.depth();
+
+        if (stored.isNotEmpty())
+            undo_.execute (std::make_unique<model::CommandGroup> ("FreezeTrack", std::move (steps)),
+                           session_.project);
+
+        frozen = undo_.depth() > depth;
+        result = frozen ? TRANS ("freeze: {track} frozen, it plays {file}")
+                              .replace ("{track}", name)
+                              .replace ("{file}", job->file.getFileName())
+                        : TRANS ("freeze: {track} stays unfrozen, {reason}")
+                              .replace ("{track}", name)
+                              .replace ("{reason}", error.isNotEmpty() ? error : TRANS ("render failed"));
+    }
+
+    if (! frozen)
+        (void) job->file.deleteFile();
+
+    job.reset();
+    afterFreezeChange();
+    statusText_ = result;
+    updateStatus();
+    startNextFreeze();
+}
+
+void MainComponent::cancelFreeze()
+{
+    freezeQueue_.clear();
+
+    if (freezeJob_ == nullptr)
+        return;
+
+    freezeJob_->signalThreadShouldExit();
+    freezeJob_->stopThread (15000);
+    freezeJob_->player.reset();
+    (void) freezeJob_->file.deleteFile();
+    freezeJob_.reset();
+    phlyRack_.forgetLive();
+}
+
+void MainComponent::unfreezeMissingFiles()
+{
+    // A freeze file that is gone leaves the track live (ADR 0125): its chain
+    // is all still there. Not an undo step: this is how the file opens.
+    std::vector<std::unique_ptr<model::Command>> steps;
+    juce::StringArray files, tracks;
+
+    for (const auto& track : session_.project.tracks())
+    {
+        if (! track.freeze.has_value())
+            continue;
+
+        const auto* audio = session_.project.findAudioFile (track.freeze->audio);
+        const auto file = audio != nullptr
+                              ? resolveProjectPath (sessionFile(), juce::String::fromUTF8 (audio->path.c_str()))
+                              : juce::File();
+
+        if (file.existsAsFile())
+            continue;
+
+        files.addIfNotAlreadyThere (file.getFileName());
+        tracks.add (juce::String (track.name));
+        steps.push_back (std::make_unique<model::SetTrackFreeze> (track.id, std::nullopt));
+    }
+
+    if (steps.empty())
+        return;
+
+    undo_.executeTransient (std::make_unique<model::CommandGroup> ("UnfreezeTrack", std::move (steps)),
+                            session_.project);
+    freezeNotice_ = TRANS ("freeze: {files} missing, {tracks} opened unfrozen")
+                        .replace ("{files}", files.joinIntoString (", ").substring (0, 100))
+                        .replace ("{tracks}", tracks.joinIntoString (", ").substring (0, 100));
+}
+
+void MainComponent::watchFrozenEdits()
+{
+    // The model refuses edits under a frozen track (ADR 0125); the UI says so
+    // and resyncs on the next tick, after the handler that tried is done.
+    undo_.onFrozenEdit = [this] (const std::string& command)
+    {
+        frozenEditRefused_ = true;
+        frozenEditCommand_ = command;
+    };
 }
 
 juce::String MainComponent::writeAudioFile (const juce::File& file,
@@ -12196,6 +12755,10 @@ MainComponent::EditSnapshot MainComponent::captureEditSnapshot() const
     snapshot.tempo = session_.project.tempo();
     snapshot.meter = session_.project.timeSignature();
     snapshot.masterGainDb = session_.project.masterGainDb();
+
+    for (const auto& track : tracks)
+        snapshot.freezes.push_back (track.freeze);
+
     return snapshot;
 }
 
@@ -13139,6 +13702,7 @@ void MainComponent::undoLastEdit (bool redo)
                              || before.instruments != after.instruments
                              || before.inserts != after.inserts
                              || before.warps != after.warps
+                             || before.freezes != after.freezes
                              || clipContentChanged;
 
     // Mute/solo is audibility, not topology: undoing it must not rebuild an
@@ -13150,7 +13714,8 @@ void MainComponent::undoLastEdit (bool redo)
     // while the arrangement plays keeps the playhead.
     // Clips and notes alone reach the running engine without a rebuild.
     const bool onlyClips = before.automation == after.automation && before.instruments == after.instruments
-                        && before.inserts == after.inserts && ! tempoChanged && ! meterChanged
+                        && before.inserts == after.inserts && before.freezes == after.freezes
+                        && ! tempoChanged && ! meterChanged
                         && ! trackOrderChanged && ! stripsChanged && ! routingChanged;
 
     if (onlyClips && (placementChanged || loopChanged || contentChanged))
@@ -13725,6 +14290,7 @@ void MainComponent::updateStatus()
 
 void MainComponent::timerCallback()
 {
+    pollFreeze();
     // Stopping the transport ends an audio take, like Live. Nothing is
     // finished before the first block has been written, so the play request
     // and the callback have time to agree about the start position.

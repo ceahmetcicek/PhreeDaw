@@ -23,6 +23,17 @@ namespace
     }
 } // namespace
 
+const std::shared_ptr<const dsp::SampleBuffer>* ArrangementPlayer::frozenAudio (
+    const model::Track& track, const AudioBank* audio) noexcept
+{
+    if (! track.freeze.has_value() || audio == nullptr)
+        return nullptr;
+
+    const auto it = audio->find (track.freeze->audio);
+    return it != audio->end() && it->second != nullptr && it->second->numSamples() > 0
+         ? &it->second : nullptr;
+}
+
 ArrangementPlayer::ArrangementPlayer() = default;
 
 ArrangementPlayer::~ArrangementPlayer()
@@ -86,6 +97,21 @@ bool ArrangementPlayer::collectClips (const model::Project& project, const m3::C
         const auto& projectTrack = projectTracks[trackIndex];
         Track runtimeTrack;
 
+        // A frozen track (ADR 0125) plays its freeze file as one segment,
+        // with no fades, in place of every clip it renders; its clips are
+        // still collected for the active-clip display and the length.
+        const auto* frozen = frozenAudio (projectTrack, audio);
+
+        if (frozen != nullptr)
+        {
+            AudioClipNode::Segment segment;
+            segment.start = projectTrack.freeze->start;
+            segment.length = (*frozen)->numSamples();
+            segment.audio = *frozen;
+            segment.exactEdges = true;
+            audioSegments[trackIndex].push_back (std::move (segment));
+        }
+
         for (const auto clipId : projectTrack.clipOrder)
         {
             const model::Clip* source = project.findClip (clipId);
@@ -112,7 +138,7 @@ bool ArrangementPlayer::collectClips (const model::Project& project, const m3::C
                     if (const auto it = audio->find (source->content.id); it != audio->end())
                         buffer = &it->second;
 
-                if (buffer != nullptr)
+                if (buffer != nullptr && frozen == nullptr)
                 {
                     // The loop slice is content samples of the buffer that was
                     // chosen here, warped or plain, so the sample editor's
@@ -535,6 +561,11 @@ bool ArrangementPlayer::build (const model::Project& project,
             runtime.postId = meterId;
         }
 
+        // A frozen track's file already holds its instrument, MIDI effects,
+        // inserts and strip (ADR 0125): it feeds the fader straight.
+        const bool frozen = projectTrack.kind == model::TrackKind::normal
+                         && frozenAudio (projectTrack, audio) != nullptr;
+
         // Fixed channel strip (ADR 0082): inserts -> EQ -> dynamics -> fader.
         // Both devices default off, and a device that is off (or that the
         // factory could not build) is not in the path at all, so an untouched
@@ -542,7 +573,7 @@ bool ArrangementPlayer::build (const model::Project& project,
         graph::NodeId stripEntry = graph::AudioGraph::invalidNode;
         graph::NodeId stripTail = graph::AudioGraph::invalidNode;
 
-        if (strips)
+        if (strips && ! frozen)
         {
             for (const auto slot : { model::StripSlot::eq, model::StripSlot::comp })
             {
@@ -580,7 +611,7 @@ bool ArrangementPlayer::build (const model::Project& project,
                                         ? stripEntry : gainId;
         graph::NodeId chainEntry = chainOutput;
 
-        if (inserts)
+        if (inserts && ! frozen)
         {
             graph::NodeId previous = graph::AudioGraph::invalidNode;
 
@@ -620,6 +651,21 @@ bool ArrangementPlayer::build (const model::Project& project,
 
         if (projectTrack.kind != model::TrackKind::normal)
             continue;   // a bus is just the fader/inserts/automation chain
+
+        if (frozen)
+        {
+            // No instrument, sampler or input monitor: nothing on a frozen
+            // track plays notes or records. Its one source is the file.
+            auto node = std::make_unique<AudioClipNode> (std::move (audioSegments[trackIndex]));
+            auto* nodePtr = node.get();
+            const graph::NodeId audioId = graph_.addNode (std::move (node));
+
+            if (audioId == graph::AudioGraph::invalidNode || ! graph_.connect (audioId, chainEntry))
+                return false;
+
+            runtime.audio = nodePtr;
+            continue;
+        }
 
         // A hosted instrument replaces the sampler as the track's source node.
         std::unique_ptr<NoteInstrument> instrument;
