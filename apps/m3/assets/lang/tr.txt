@@ -581,6 +581,8 @@ countries: tr
 "audio: play cancelled - the device is still opening" = "ses: çalma iptal edildi - cihaz hâlâ açılıyor"
 "automation: that change could not be applied" = "otomasyon: bu değişiklik uygulanamadı"
 "automation: {parameter} on {track}" = "otomasyon: {track} kanalında {parameter}"
+"automation: showing {lane} on {track}" = "otomasyon: {track} kanalında {lane} gösteriliyor"
+"master: automation cleared" = "master: otomasyon temizlendi"
 "breakbeat" = "breakbeat"
 "browser: could not save the folder list (shown for this session)" = "tarayıcı: klasör listesi kaydedilemedi (bu oturum için gösteriliyor)"
 "bypassed" = "devre dışı"

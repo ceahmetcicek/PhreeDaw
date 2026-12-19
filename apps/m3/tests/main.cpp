@@ -34,6 +34,7 @@
 #include <phree/model/UndoStack.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -4045,6 +4046,151 @@ PHREE_TEST (master_insert_chain_processes_the_mix_and_bypass_is_bit_exact)
     REQUIRE (undo.undo (project));
     REQUIRE (project.masterTrack().inserts.empty());
     REQUIRE (render (makeNode).first == dry.first);
+}
+
+namespace
+{
+    /// A master device with one automatable parameter: its gain, written by
+    /// a param lane (atomic, as a Phly module's setParam is).
+    class LaneGainNode final : public phree::engine::AudioNode
+    {
+    public:
+        void prepare (double, int) override {}
+        void reset() noexcept override {}
+
+        void process (float* const* channels, int numChannels, int numSamples) noexcept override
+        {
+            const float g = gain.load (std::memory_order_relaxed);
+
+            for (int c = 0; c < numChannels; ++c)
+                for (int i = 0; i < numSamples; ++i)
+                    channels[c][i] *= g;
+        }
+
+        const char* name() const noexcept override { return "LaneGainNode"; }
+
+        static void apply (void* context, int, float normalised) noexcept
+        {
+            static_cast<LaneGainNode*> (context)->gain.store (normalised, std::memory_order_relaxed);
+        }
+
+        std::atomic<float> gain { 1.0f };
+    };
+}
+
+// ADR 0124: the master's volume lane follows its envelope sample by sample
+// after the fader, which holds unity while the lane exists (so the master
+// fader setting is ignored, like a track's). A master device parameter lane is
+// applied on the same 64-sample steps as a track's (ADR 0057). Without lanes
+// the render is the old one, bit for bit.
+PHREE_TEST (master_volume_and_device_lanes_follow_their_envelopes)
+{
+    auto session = makeDemoProject (kSampleRate);
+    auto& project = session.project;
+    model::UndoStack undo;
+
+    const auto render = [&] (LaneGainNode** device = nullptr)
+    {
+        ArrangementPlayer player;
+        player.prepare (kSampleRate, 512);
+        const ArrangementPlayer::InsertFactory factory = [device] (const model::Track&, const model::Insert&)
+            -> std::unique_ptr<phree::engine::AudioNode>
+        {
+            auto node = std::make_unique<LaneGainNode>();
+
+            if (device != nullptr)
+                *device = node.get();
+
+            return node;
+        };
+
+        REQUIRE (player.build (project, session.bank, {}, nullptr, factory));
+
+        if (device != nullptr && *device != nullptr)
+            for (const auto& lane : project.masterTrack().automationLanes)
+                if (lane.parameter.rfind ("insert:", 0) == 0)
+                    player.addParamLane (lane.points, &LaneGainNode::apply, *device, 0);
+
+        std::vector<float> left, right;
+        REQUIRE (renderOffline (player, 0, player.lengthSamples(), 512, left, right));
+        return left;
+    };
+
+    const auto dry = render();
+    REQUIRE (! dry.empty());
+
+    // Volume: unity, a step to -12 dB at a sample that is not on any block or
+    // 64-sample boundary, then a linear ramp to -60 dB. The fader is set to
+    // -30 dB to prove the lane, not the fader, carries the level.
+    const std::int64_t step = 30001, rampEnd = 60000;
+    REQUIRE ((std::int64_t) dry.size() > rampEnd + 1000);
+
+    undo.execute (std::make_unique<model::SetMasterGain> (-30.0), project);
+    undo.execute (std::make_unique<model::AddAutomationLane> (model::masterTrackId, model::AutomationLane {
+        1, "volume", { { 0, 0.0, model::AutomationInterpolation::Step },
+                       { step, -12.0, model::AutomationInterpolation::Linear },
+                       { rampEnd, -60.0, model::AutomationInterpolation::Linear } } }), project);
+    REQUIRE_EQ (project.masterTrack().automationLanes.size(), (std::size_t) 1);
+
+    const auto automated = render();
+    REQUIRE_EQ (automated.size(), dry.size());
+
+    const auto& points = project.masterTrack().automationLanes.front().points;
+    bool heardBefore = false, heardAfter = false;
+
+    for (std::size_t i = 0; i < dry.size(); ++i)
+    {
+        const double db = AutomationNode::valueAt (points, (std::int64_t) i, 0.0);
+        const float expected = (float) (dry[i] * std::pow (10.0, db / 20.0));
+        REQUIRE_MSG (std::abs (automated[i] - expected) <= 1.0e-6f + 1.0e-5f * std::abs (dry[i]),
+                     "sample " << i << ": " << automated[i] << " vs " << expected);
+
+        if ((std::int64_t) i < step)
+            heardBefore = heardBefore || dry[i] != 0.0f;
+        else
+            heardAfter = heardAfter || dry[i] != 0.0f;
+    }
+
+    REQUIRE (heardBefore);
+    REQUIRE (heardAfter);
+
+    // The sample before the step is at unity exactly; the step sample is not.
+    REQUIRE (automated[(std::size_t) step - 1] == dry[(std::size_t) step - 1]);
+
+    // Without the lane the -30 dB fader is back in charge.
+    REQUIRE (undo.undo (project));
+    REQUIRE (project.masterTrack().automationLanes.empty());
+    const auto faderOnly = render();
+
+    // Device lane on a master insert: 1.0 until 4096, then 0.25. 4096 is on
+    // a 64-sample step, so the change lands exactly there.
+    undo.execute (std::make_unique<model::SetTrackInserts> (model::masterTrackId, std::vector<model::Insert> {
+        { 1, "test:lane-gain", false, "" } }), project);
+    undo.execute (std::make_unique<model::AddAutomationLane> (model::masterTrackId, model::AutomationLane {
+        2, "insert:1:gain", { { 0, 1.0, model::AutomationInterpolation::Step },
+                              { 4096, 0.25, model::AutomationInterpolation::Step } } }), project);
+    REQUIRE_EQ (project.masterTrack().automationLanes.size(), (std::size_t) 1);
+
+    LaneGainNode* device = nullptr;
+    const auto driven = render (&device);
+    REQUIRE (device != nullptr);
+    REQUIRE_EQ (driven.size(), faderOnly.size());
+
+    bool heardLow = false;
+
+    for (std::size_t i = 0; i < driven.size(); ++i)
+    {
+        const float expected = i < 4096 ? faderOnly[i] : 0.25f * faderOnly[i];
+        REQUIRE_MSG (std::abs (driven[i] - expected) <= 1.0e-6f, "sample " << i);
+        heardLow = heardLow || (i >= 4096 && faderOnly[i] != 0.0f);
+    }
+
+    REQUIRE (heardLow);
+
+    // Everything undone: the old graph, bit for bit.
+    while (undo.undo (project)) {}
+    REQUIRE (project.masterTrack().automationLanes.empty());
+    REQUIRE (render() == dry);
 }
 
 // The null path through a full chain: eight inserts, every one bypassed, must

@@ -956,6 +956,11 @@ void DetailPanel::rebuildCards()
             if (onInsertParam)
                 onInsertParam (i, param, value, end);
         };
+        card->onAutomate = [this, i] (int param)
+        {
+            if (onInsertAutomate)
+                onInsertAutomate (i, param);
+        };
         deviceStrip_.addAndMakeVisible (*card);
         cards_.push_back (std::move (card));
     }

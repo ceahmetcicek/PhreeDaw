@@ -2305,8 +2305,22 @@ std::string ArrangementView::automationShown (model::TrackId track) const
     return it == automationShown_.end() ? std::string() : it->second;
 }
 
+model::TrackId ArrangementView::rowTrackId (int track) const
+{
+    if (track == masterRow)
+        return model::masterTrackId;
+
+    if (project_ == nullptr || track < 0 || track >= (int) project_->tracks().size())
+        return 0;
+
+    return project_->tracks()[(std::size_t) track].id;
+}
+
 juce::Rectangle<int> ArrangementView::laneRect (int track) const
 {
+    if (track == masterRow)
+        return masterLaneBounds().withTrimmedTop (laneGap);
+
     const auto grid = gridArea();
     const int top = rowTop (track);
 
@@ -2318,10 +2332,15 @@ juce::Rectangle<int> ArrangementView::laneRect (int track) const
 
 const model::AutomationLane* ArrangementView::laneFor (int track, const std::string& parameter) const
 {
-    if (project_ == nullptr || track < 0 || track >= (int) project_->tracks().size())
+    if (project_ == nullptr)
         return nullptr;
 
-    for (const auto& lane : project_->tracks()[(std::size_t) track].automationLanes)
+    const auto* owner = project_->findTrack (rowTrackId (track));
+
+    if (owner == nullptr)
+        return nullptr;
+
+    for (const auto& lane : owner->automationLanes)
         if (lane.parameter == parameter)
             return &lane;
 
@@ -2375,14 +2394,100 @@ int ArrangementView::pointAt (const std::vector<model::AutomationPoint>& points,
     return -1;
 }
 
+void ArrangementView::paintAutomationLane (juce::Graphics& g, const juce::Rectangle<int>& lane,
+                                           int track, const juce::Rectangle<int>& laneDamage) const
+{
+    const auto trackId = rowTrackId (track);
+    const auto* owner = project_ != nullptr ? project_->findTrack (trackId) : nullptr;
+
+    if (owner == nullptr)
+        return;
+
+    const auto parameter = automationShown (trackId);
+
+    if (parameter.empty())
+        return;
+
+    static const std::vector<model::AutomationPoint> noPoints;
+    const auto* stored = laneFor (track, parameter);
+    const auto& points = autoDrag_.active && autoDrag_.track == track
+        ? autoDrag_.points
+        : (stored != nullptr ? stored->points : noPoints);
+
+    g.setColour (juce::Colours::black.withAlpha (0.45f));
+    g.fillRect (lane);
+
+    g.setColour (theme::textMuted);
+    g.setFont (theme::font (9.5f, true));
+    g.drawText (parameter == "pan" ? TRANS ("Pan")
+                : parameter == "volume" ? TRANS ("Volume")
+                : (automationLabel ? automationLabel (trackId, parameter)
+                                   : juce::String (parameter)),
+                lane.reduced (8, 4), juce::Justification::topLeft, false);
+
+    // The master's level is the project's master fader (ADR 0124).
+    const double volume = track == masterRow ? project_->masterGainDb() : owner->gainDb;
+    const auto colour = theme::accentBright;
+    const double fallback = parameter == "pan" ? 0.0 : 0.0;
+    const double staticValue = parameter == "pan" ? owner->pan
+                             : parameter == "volume" ? volume
+                             : (automationStatic ? automationStatic (trackId, parameter)
+                                                 : 0.5);
+    juce::Path line;
+
+    // The curve is sampled every second pixel from the lane's left edge.
+    // The damaged part starts on that same grid, so it is the same line.
+    const int firstX = lane.getX() + std::max (0, (laneDamage.getX() - 4 - lane.getX()) / 2) * 2;
+    const int lastX = std::min (lane.getRight(), laneDamage.getRight() + 4);
+
+    for (int x = firstX; x <= lastX; x += 2)
+    {
+        const auto sample = viewStart_ + (std::int64_t) std::llround ((double) (x - lane.getX()) * samplesPerPixel_);
+        const double value = points.empty() ? staticValue
+                                            : AutomationNode::valueAt (points, sample, fallback);
+        const float y = yForValue (lane, parameter, value);
+
+        if (x == firstX)
+            line.startNewSubPath ((float) x, y);
+        else
+            line.lineTo ((float) x, y);
+    }
+
+    g.setColour (points.empty() ? colour.withAlpha (0.35f) : colour);
+    g.strokePath (line, juce::PathStrokeType (1.6f));
+
+    // A freehand stroke holds one point per pixel: drawing a handle for
+    // each would merge into a band, so a live or dense envelope keeps
+    // only the curve. An edited envelope (few points) still shows them.
+    const bool brushing = autoDrag_.active && autoDrag_.brushing
+                       && autoDrag_.track == track;
+
+    if (! brushing && points.size() <= 256)
+    {
+        for (const auto& p : points)
+        {
+            const float x = (float) xForSample (p.sample);
+
+            if (x + 4.0f < (float) laneDamage.getX() || x - 4.0f > (float) laneDamage.getRight())
+                continue;
+
+            const float y = yForValue (lane, parameter, p.value);
+            g.setColour (colour);
+            g.fillEllipse (x - 4.0f, y - 4.0f, 8.0f, 8.0f);
+        }
+    }
+}
+
 bool ArrangementView::automationMouseDown (const juce::MouseEvent& event)
 {
-    const int track = trackAtY (event.y);
+    // The master's lane (ADR 0124) sits in the pinned row under the grid.
+    const bool onMaster = masterLaneBounds().contains (event.getPosition());
+    const int track = onMaster ? masterRow : trackAtY (event.y);
 
-    if (project_ == nullptr || track < 0 || ! gridArea().contains (event.getPosition()))
+    if (project_ == nullptr || (! onMaster && (track < 0 || ! gridArea().contains (event.getPosition()))))
         return false;
 
-    const auto parameter = automationShown (project_->tracks()[(std::size_t) track].id);
+    const auto parameter = automationShown (rowTrackId (track));
 
     if (parameter.empty())
         return false;
@@ -2450,7 +2555,7 @@ void ArrangementView::beginAutomationBrush (const juce::MouseEvent& event, int t
 {
     autoDrag_ = {};
     autoDrag_.track = track;
-    autoDrag_.parameter = automationShown (project_->tracks()[(std::size_t) track].id);
+    autoDrag_.parameter = automationShown (rowTrackId (track));
 
     if (const auto* existing = laneFor (track, autoDrag_.parameter))
         autoDrag_.before = existing->points;
@@ -2514,9 +2619,8 @@ void ArrangementView::commitAutomation()
     autoDrag_ = {};
     repaint();
 
-    if (drag.changed && project_ != nullptr && drag.track >= 0
-        && drag.track < (int) project_->tracks().size() && onAutomationEdited)
-        onAutomationEdited (project_->tracks()[(std::size_t) drag.track].id, drag.parameter, drag.points);
+    if (const auto id = rowTrackId (drag.track); drag.changed && id != 0 && onAutomationEdited)
+        onAutomationEdited (id, drag.parameter, drag.points);
 }
 
 void ArrangementView::mouseDown (const juce::MouseEvent& event)
@@ -2539,11 +2643,24 @@ void ArrangementView::mouseDown (const juce::MouseEvent& event)
     // click position.
     if (masterArea().contains (event.getPosition()))
     {
+        // A shown master lane (ADR 0124) edits like a track's lane.
+        if (masterLaneBounds().contains (event.getPosition())
+            && ! automationShown (model::masterTrackId).empty() && automationMouseDown (event))
+            return;
+
         if (! masterFaderBounds().expanded (6, 10).contains (event.getPosition()))
         {
-            // The rest of the row selects the master channel (ADR 0123).
-            if (! event.mods.isPopupMenu() && onMasterSelected)
+            // The rest of the row selects the master channel (ADR 0123); a
+            // right-click on its header opens the master's menu (ADR 0124).
+            if (event.mods.isPopupMenu())
+            {
+                if (masterHeaderBounds().contains (event.getPosition()) && onMasterMenu)
+                    onMasterMenu();
+            }
+            else if (onMasterSelected)
+            {
                 onMasterSelected();
+            }
 
             return;
         }
@@ -4042,80 +4159,19 @@ void ArrangementView::paint (juce::Graphics& g)
         if (! lane.intersects (laneDamage))
             continue;
 
-        const auto parameter = automationShown (tracks[(std::size_t) track].id);
-
-        if (parameter.empty())
-            continue;
-
-        static const std::vector<model::AutomationPoint> noPoints;
-        const auto* stored = laneFor (track, parameter);
-        const auto& points = autoDrag_.active && autoDrag_.track == track
-            ? autoDrag_.points
-            : (stored != nullptr ? stored->points : noPoints);
-
-        g.setColour (juce::Colours::black.withAlpha (0.45f));
-        g.fillRect (lane);
-
-        g.setColour (theme::textMuted);
-        g.setFont (theme::font (9.5f, true));
-        g.drawText (parameter == "pan" ? TRANS ("Pan")
-                    : parameter == "volume" ? TRANS ("Volume")
-                    : (automationLabel ? automationLabel (tracks[(std::size_t) track].id, parameter)
-                                       : juce::String (parameter)),
-                    lane.reduced (8, 4), juce::Justification::topLeft, false);
-
-        const auto colour = theme::accentBright;
-        const double fallback = parameter == "pan" ? 0.0 : 0.0;
-        const double staticValue = parameter == "pan" ? tracks[(std::size_t) track].pan
-                                 : parameter == "volume" ? tracks[(std::size_t) track].gainDb
-                                 : (automationStatic ? automationStatic (tracks[(std::size_t) track].id, parameter)
-                                                     : 0.5);
-        juce::Path line;
-
-        // The curve is sampled every second pixel from the lane's left edge.
-        // The damaged part starts on that same grid, so it is the same line.
-        const int firstX = lane.getX() + std::max (0, (laneDamage.getX() - 4 - lane.getX()) / 2) * 2;
-        const int lastX = std::min (lane.getRight(), laneDamage.getRight() + 4);
-
-        for (int x = firstX; x <= lastX; x += 2)
-        {
-            const auto sample = viewStart_ + (std::int64_t) std::llround ((double) (x - lane.getX()) * samplesPerPixel_);
-            const double value = points.empty() ? staticValue
-                                                : AutomationNode::valueAt (points, sample, fallback);
-            const float y = yForValue (lane, parameter, value);
-
-            if (x == firstX)
-                line.startNewSubPath ((float) x, y);
-            else
-                line.lineTo ((float) x, y);
-        }
-
-        g.setColour (points.empty() ? colour.withAlpha (0.35f) : colour);
-        g.strokePath (line, juce::PathStrokeType (1.6f));
-
-        // A freehand stroke holds one point per pixel: drawing a handle for
-        // each would merge into a band, so a live or dense envelope keeps
-        // only the curve. An edited envelope (few points) still shows them.
-        const bool brushing = autoDrag_.active && autoDrag_.brushing
-                           && autoDrag_.track == track;
-
-        if (! brushing && points.size() <= 256)
-        {
-            for (const auto& p : points)
-            {
-                const float x = (float) xForSample (p.sample);
-
-                if (x + 4.0f < (float) laneDamage.getX() || x - 4.0f > (float) laneDamage.getRight())
-                    continue;
-
-                const float y = yForValue (lane, parameter, p.value);
-                g.setColour (colour);
-                g.fillEllipse (x - 4.0f, y - 4.0f, 8.0f, 8.0f);
-            }
-        }
+        paintAutomationLane (g, lane, track, laneDamage);
     }
 
     g.restoreState();   // the grid clip of the lane content
+
+    // The master's lane (ADR 0124), over the pinned master row.
+    if (const auto lane = laneRect (masterRow); ! lane.isEmpty() && lane.intersects (laneDamage))
+    {
+        g.saveState();
+        g.reduceClipRegion (lane);
+        paintAutomationLane (g, lane, masterRow, laneDamage);
+        g.restoreState();
+    }
 
     // -------------------------------------------------------- time selection
     // A range picked by dragging a clip body or an empty lane. It tints the

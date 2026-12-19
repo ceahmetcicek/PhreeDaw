@@ -581,6 +581,8 @@ countries: de
 "audio: play cancelled - the device is still opening" = "Audio: Wiedergabe abgebrochen - das Gerät wird noch geöffnet"
 "automation: that change could not be applied" = "Automation: diese Änderung konnte nicht angewendet werden"
 "automation: {parameter} on {track}" = "Automation: {parameter} auf {track}"
+"automation: showing {lane} on {track}" = "Automation: {lane} auf {track} angezeigt"
+"master: automation cleared" = "Master: Automation gelöscht"
 "breakbeat" = "Breakbeat"
 "browser: could not save the folder list (shown for this session)" = "Browser: Ordnerliste konnte nicht gespeichert werden (für diese Sitzung angezeigt)"
 "bypassed" = "umgangen"

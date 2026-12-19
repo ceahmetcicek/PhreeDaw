@@ -1,8 +1,8 @@
 # PhreeDaw — durum raporu
 
-Tarih: **18 Aralık 2026**. Bu belge "şu an ne var, ne doğrulandı, ne açık"
+Tarih: **19 Aralık 2026**. Bu belge "şu an ne var, ne doğrulandı, ne açık"
 sorusunun tek cevabıdır; checklist bu belge üzerinden yürütülür. Geçmiş git
-tarihçesinde, kararlar `docs/adr/` (0001–0123).
+tarihçesinde, kararlar `docs/adr/` (0001–0124).
 
 Sürüm: **0.2.0**. Numara kök `CMakeLists.txt`'teki `project(VERSION)`; exe dosya
 sürümü, `getApplicationVersion()` ve FILE → About aynı değeri okur. Sürüm
@@ -10,6 +10,17 @@ notları `CHANGELOG.md`.
 
 **18 Aralık 2026:** Sürüm 0.2.0 (CHANGELOG). Belgeler yayına göre
 toparlandı; kod değişmedi.
+
+**19 Aralık 2026:** Master otomasyonu (ADR 0124, şema v29): MASTER başlığına
+sağ tık → Automation; master fader'ı ve master cihaz parametreleri MASTER
+satırında şerit olarak çizilir. Device view'da knob'a sağ tık o parametrenin
+şeridini gösterir (track'lerde de). Başsız testler: model (komutlar, kısıtlar,
+dosya turu, v28 okuma, undo) ve motor (volume şeridi örnek örnek, cihaz
+şeridi 64 örneklik adımda, şeritsiz graf bit bit aynı); `m3_unit` **356/356**
+kurulu klasörden, golden `b15e37645ee81929` değişmedi. `--export-mix` ile
+şeritli bir kopya render edildi: Mix şeridi 1 s'de 0 → 1 (−22,9 → −27,0 dB
+RMS), volume şeridi 2 s'de −20 dB (−47,1 dB RMS). **Pencerede tıklanarak
+denenmedi** (şerit çizimi, menü, knob sağ tığı).
 
 **18 Aralık 2026:** Proje açılışı düzeltildi (CHANGELOG, Unreleased). Açılış
 artık boş `UntitledN` klasörü bırakmıyor (pencerede ve başsız modlarda): yazma
@@ -98,9 +109,9 @@ oturur, 37 değer taşır. Şema değişmedi (v27).
 | Kontrol | Sonuç |
 |---|---|
 | Release derlemesi (`cmake --build build --config Release`) | ✅ çıkış 0 (1 Kasım) |
-| `ctest` | ⚠️ **6/7** (9 Kasım). Yalnız `m3_unit` düşüyor ve yalnızca test ikilisi `build/` içinden (Desktop kaynak ağacından) çalıştırıldığında: 4 MP3 testi `0x80070005` veriyor. Aynı ikili `%LOCALAPPDATA%\Programs\PhreeDaw` altından, aynı çalışma diziniyle **355/355** geçiyor (18 Aralık). Golden `b15e37645ee81929` `m3_unit` içinde ve geçti |
-| Model testleri | ✅ **74/74** (1 Kasım) |
-| M3 testleri | ✅ **355/355** (18 Aralık; ikili `%LOCALAPPDATA%\Programs\PhreeDaw` altından çalıştırıldığında, sekanslayıcı testleri dâhil). `ctest` ikiliyi `build/` içinden çalıştırdığı için 4 MP3 testinde `0x80070005` görüyor |
+| `ctest` | ⚠️ **6/7** (9 Kasım). Yalnız `m3_unit` düşüyor ve yalnızca test ikilisi `build/` içinden (Desktop kaynak ağacından) çalıştırıldığında: 4 MP3 testi `0x80070005` veriyor. Aynı ikili `%LOCALAPPDATA%\Programs\PhreeDaw` altından, aynı çalışma diziniyle **356/356** geçiyor (19 Aralık). Golden `b15e37645ee81929` `m3_unit` içinde ve geçti |
+| Model testleri | ✅ **77/77** (19 Aralık) |
+| M3 testleri | ✅ **356/356** (19 Aralık; ikili `%LOCALAPPDATA%\Programs\PhreeDaw` altından çalıştırıldığında, sekanslayıcı testleri dâhil). `ctest` ikiliyi `build/` içinden çalıştırdığı için 4 MP3 testinde `0x80070005` görüyor |
 | Arayüz çizim testleri (`m3_ui`) | ✅ **24/24** (9 Kasım; timeline, mikser ve piano roll çizimi eski kodla piksel piksel aynı; kısmi çizim, tam çizimle aynı resmi veriyor; kanal metresi ve boş şerit ipucu dâhil) |
 | Kullanıcı akışı, uygulamanın içinde, pencere açmadan (`MainComponent` gerçek ses cihazıyla, geçici sürücü, commit edilmedi) | ✅ 2 Kasım: boş projede Space çaldı (0,7 s'de konum 34080) ve başlangıca döndü; Sağ ok 24000, Shift+Sağ 96000, Home 0; Aşağı/Yukarı kanal seçti; Tab mikser/arrangement; F1 panel, Esc kapattı; 3/4 ve `Ctrl+Z` düğmeyle birlikte 4/4'e döndü; arm + Rec transport'u başlattı, 2 nota yeni klip oldu, tek `Ctrl+Z` sildi, tek redo getirdi. **Gerçek pencerede tıklanarak, gerçek MIDI klavyeyle ve kulakla denenmedi** |
 | Phly cihaz testleri | ✅ **66/66** (11 Kasım; sekanslayıcı oklarının düz tıklamada kartı taşımadığını sabitleyen test ve dört şeritli filtre testi dâhil) |
@@ -331,9 +342,10 @@ Doğrulama: **T** = otomatik test, **P** = pencerede denendi, **—** = yalnız 
   ızgaraya oturur.
 - **Sampler**: multisampling ve warp yok. Sample dosya yoluyla referanslanır.
 - **Kanal şeridi**: sabit iki cihaz (EQ3 + COMP); değiştirilemez.
-- **Master zinciri** (ADR 0123): master cihazlarının parametreleri otomasyona
-  bağlanmaz; mix snapshot'ları master zincirini değil yalnız master fader'ını
-  saklar.
+- **Master zinciri** (ADR 0123, 0124): mix snapshot'ları master zincirini ve
+  master şeritlerini değil yalnız master fader'ını saklar. Master EQ/COMP
+  şeridinin parametreleri otomasyona bağlanmaz (track şeritlerinde de yok);
+  master şeritlerine MIDI CC öğrenilmez.
 - **Proje açılışı**: daha önce oluşmuş boş `UntitledN` klasörleri kendiliğinden
   silinmez. Bir düzenleme geri alınıp proje yeni hâline dönerse `*` kalkar,
   ama o düzenlemenin otomatik kaydı diskte kalır.
@@ -381,6 +393,7 @@ Doğrulama: **T** = otomatik test, **P** = pencerede denendi, **—** = yalnız 
 | v26 | track MIDI efekt zinciri (`midiFx`: 7 canlı cihaz) | 0113 |
 | v27 | insert `group` ve track `insertGroups` (cihaz grupları, makrolar) | 0120 |
 | v28 | kökte isteğe bağlı `master` (master insert zinciri, cihaz grupları, şerit) | 0123 |
+| v29 | `master` içinde isteğe bağlı `automation` (master fader'ı ve master cihaz şeritleri) | 0124 |
 
 Sekanslayıcı (ADR 0122) şemayı değiştirmedi: v26'nın `midiFx` metnini cihaz
 başına 37 değere genişletir, eski satırlar aynı kalır.

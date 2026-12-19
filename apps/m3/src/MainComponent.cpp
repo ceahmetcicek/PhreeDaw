@@ -1030,6 +1030,7 @@ MainComponent::MainComponent()
     arrangementView_.onTrackMenu = [this] (int track) { showTrackMenu (track); };
     arrangementView_.onTrackSelected = [this] (int track) { selectTrack (track); };
     arrangementView_.onMasterSelected = [this] { selectMaster(); };
+    arrangementView_.onMasterMenu = [this] { showMasterMenu(); };
     arrangementView_.onTrackArm = [this] (int track) { setArmedTrack (track); };
     arrangementView_.onTrackInputMenu = [this] (int track)
     {
@@ -1341,6 +1342,7 @@ MainComponent::MainComponent()
     {
         detailInsertParam (index, param, value, end);
     };
+    detailPanel_.onInsertAutomate = [this] (int index, int param) { detailInsertAutomate (index, param); };
     detailPanel_.onOpenClip = [this]
     {
         if (const auto clip = arrangementView_.selectedClip(); clip != 0)
@@ -3917,9 +3919,20 @@ namespace
 void MainComponent::attachParamLanes (ArrangementPlayer& player,
                                       const SandboxParamTargets& sandboxTargets)
 {
+    // Every track's lanes, then the master's (ADR 0124): its device lanes use
+    // the same "insert:" names and the same rack modules.
+    std::vector<const model::Track*> owners;
+
     for (const auto& track : session_.project.tracks())
-        for (const auto& lane : track.automationLanes)
+        owners.push_back (&track);
+
+    owners.push_back (&session_.project.masterTrack());
+
+    for (const auto* owner : owners)
+        for (const auto& lane : owner->automationLanes)
         {
+            const auto& track = *owner;
+
             if (lane.points.empty())
                 continue;
 
@@ -4012,8 +4025,15 @@ juce::String MainComponent::automationLabelFor (model::TrackId trackId, const st
 
     if (parseInsertLane (parameter, insertId, param))
     {
-        for (const auto& track : session_.project.tracks())
-            for (const auto& insert : track.inserts)
+        std::vector<const model::Track*> owners;
+
+        for (const auto& t : session_.project.tracks())
+            owners.push_back (&t);
+
+        owners.push_back (&session_.project.masterTrack());   // ADR 0124
+
+        for (const auto* owner : owners)
+            for (const auto& insert : owner->inserts)
                 if (insert.id == insertId)
                 {
                     if (const auto* type = phlyTypeFor (insert.key))
@@ -5471,6 +5491,131 @@ SidechainControls& MainComponent::sidechainControlsFor (const model::Insert& ins
     return *slot;
 }
 
+void MainComponent::detailInsertAutomate (int insertIndex, int param)
+{
+    const auto* track = detailTrack();
+
+    if (track == nullptr || insertIndex < 0 || insertIndex >= (int) track->inserts.size())
+        return;
+
+    const auto& insert = track->inserts[(std::size_t) insertIndex];
+    const auto* type = phlyTypeFor (insert.key);
+
+    // Only PhreeDaw devices have lanes addressed by a parameter id; a VST3's
+    // own editor has no knobs on the card.
+    if (type == nullptr || param < 0 || param >= (int) type->params.size())
+        return;
+
+    const auto lane = "insert:" + std::to_string (insert.id) + ":"
+                    + type->params[(std::size_t) param].id.toStdString();
+    arrangementView_.setAutomationShown (track->id, lane);
+    statusText_ = TRANS ("automation: showing {lane} on {track}")
+                      .replace ("{lane}", automationLabelFor (track->id, lane))
+                      .replace ("{track}", juce::String (track->name));
+    updateStatus();
+}
+
+void MainComponent::showMasterMenu()
+{
+    const auto& master = session_.project.masterTrack();
+    const auto shown = arrangementView_.automationShown (model::masterTrackId);
+
+    juce::PopupMenu automation;
+    automation.addItem (400, TRANS ("Show volume"), true, shown == "volume");
+    automation.addItem (402, TRANS ("Hide automation"), ! shown.empty());
+
+    std::vector<std::string> paramLanes;
+    addInsertLaneMenus (automation, master, shown, paramLanes);
+
+    automation.addSeparator();
+    automation.addItem (403, TRANS ("Clear automation"), ! master.automationLanes.empty());
+
+    juce::PopupMenu menu;
+    menu.addSectionHeader (TRANS ("Master"));
+    menu.addSubMenu (TRANS ("Automation"), automation);
+
+    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition(),
+                        [this, paramLanes] (int result)
+    {
+        if (result >= 6000 && result - 6000 < (int) paramLanes.size())
+        {
+            arrangementView_.setAutomationShown (model::masterTrackId,
+                                                 paramLanes[(std::size_t) (result - 6000)]);
+            return;
+        }
+
+        if (result == 400 || result == 402)
+        {
+            arrangementView_.setAutomationShown (model::masterTrackId, result == 400 ? "volume" : "");
+            return;
+        }
+
+        if (result == 403)
+        {
+            std::vector<std::unique_ptr<model::Command>> steps;
+
+            for (const auto& lane : session_.project.masterTrack().automationLanes)
+                steps.push_back (std::make_unique<model::RemoveAutomationLane> (model::masterTrackId, lane.id));
+
+            applyTrackEdit (std::make_unique<model::CommandGroup> ("ClearAutomation", std::move (steps)),
+                            TRANS ("master: automation cleared"));
+        }
+    });
+}
+
+void MainComponent::addInsertLaneMenus (juce::PopupMenu& automation, const model::Track& t,
+                                        const std::string& shown, std::vector<std::string>& paramLanes)
+{
+    for (const auto& insert : t.inserts)
+    {
+        if (const auto* type = phlyTypeFor (insert.key))
+        {
+            juce::PopupMenu sub;
+
+            for (const auto& p : type->params)
+            {
+                const auto key = "insert:" + std::to_string (insert.id) + ":" + p.id.toStdString();
+                sub.addItem (6000 + (int) paramLanes.size(), p.name, true, shown == key);
+                paramLanes.push_back (key);
+            }
+
+            automation.addSubMenu (type->displayName, sub);
+            continue;
+        }
+
+        if (! isPluginInstrumentKey (insert.key))
+            continue;
+
+        // Hosted VST3 effect (ADR 0072). Never create a host from a menu:
+        // doing so while the player is attached would pull it from under
+        // the audio thread.
+        juce::PopupMenu sub;
+        auto* host = pluginRack_.hostIfPresent (PluginRack::insertSlot (insert.id));
+
+        if (host == nullptr)
+        {
+            sub.addItem (-1, TRANS ("(loads when the track plays)"), false);
+        }
+        else if (host->parameters().empty())
+        {
+            sub.addItem (-1, TRANS ("(no parameters)"), false);
+        }
+        else
+        {
+            for (const auto& p : host->parameters())
+            {
+                const auto key = "insert:" + std::to_string (insert.id) + ":"
+                               + std::to_string (p.index);
+                sub.addItem (6000 + (int) paramLanes.size(), juce::String (p.name),
+                             true, shown == key);
+                paramLanes.push_back (key);
+            }
+        }
+
+        automation.addSubMenu (pluginRack_.displayName (insert.key), sub);
+    }
+}
+
 void MainComponent::detailInsertParam (int insertIndex, int param, float value, bool gestureEnd)
 {
     const auto* track = detailTrack();
@@ -6332,45 +6477,7 @@ void MainComponent::showTrackMenu (int track)
             automation.addSubMenu (pluginRack_.displayName (t.instrument), sub);
         }
 
-        for (const auto& insert : t.inserts)
-        {
-            if (const auto* type = phlyTypeFor (insert.key))
-            {
-                addDeviceLanes (type->displayName, *type, "insert:" + std::to_string (insert.id) + ":");
-                continue;
-            }
-
-            if (! isPluginInstrumentKey (insert.key))
-                continue;
-
-            // Hosted VST3 effect (ADR 0072). Never create a host from a menu:
-            // doing so while the player is attached would pull it from under
-            // the audio thread.
-            juce::PopupMenu sub;
-            auto* host = pluginRack_.hostIfPresent (PluginRack::insertSlot (insert.id));
-
-            if (host == nullptr)
-            {
-                sub.addItem (-1, TRANS ("(loads when the track plays)"), false);
-            }
-            else if (host->parameters().empty())
-            {
-                sub.addItem (-1, TRANS ("(no parameters)"), false);
-            }
-            else
-            {
-                for (const auto& p : host->parameters())
-                {
-                    const auto key = "insert:" + std::to_string (insert.id) + ":"
-                                   + std::to_string (p.index);
-                    sub.addItem (6000 + (int) paramLanes.size(), juce::String (p.name),
-                                 true, shown == key);
-                    paramLanes.push_back (key);
-                }
-            }
-
-            automation.addSubMenu (pluginRack_.displayName (insert.key), sub);
-        }
+        addInsertLaneMenus (automation, t, shown, paramLanes);
     }
     automation.addSeparator();
     automation.addItem (403, TRANS ("Clear automation"),
@@ -7168,12 +7275,20 @@ void MainComponent::applyAutomation (model::TrackId trackId, const std::string& 
     const model::AutomationLane* existing = nullptr;
     model::AutomationId nextId = 1;
 
+    // Lane ids are unique project-wide, the master's lanes included (ADR 0124).
+    std::vector<const model::Track*> owners;
+
     for (const auto& t : session_.project.tracks())
-        for (const auto& lane : t.automationLanes)
+        owners.push_back (&t);
+
+    owners.push_back (&session_.project.masterTrack());
+
+    for (const auto* t : owners)
+        for (const auto& lane : t->automationLanes)
         {
             nextId = std::max (nextId, lane.id + 1);
 
-            if (t.id == trackId && lane.parameter == parameter)
+            if (t->id == trackId && lane.parameter == parameter)
                 existing = &lane;
         }
 

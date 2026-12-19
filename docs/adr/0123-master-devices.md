@@ -36,8 +36,9 @@ zihinsel model: her track zaten master'a gidiyor.
 
 ## Bilerek dışarıda kalanlar
 
-- Master cihaz parametrelerinin **otomasyonu** yok: otomasyon şeritleri
-  track'lerde yaşar ve master'ın timeline şeridi yok.
+- ~~Master cihaz parametrelerinin **otomasyonu** yok.~~ ADR 0124 ile geldi
+  (19 Aralık 2026): master fader'ı ve master cihaz parametreleri MASTER
+  satırında şerit olarak otomasyona bağlanır.
 - Mix snapshot'ları (ADR 0085) master zincirini kaydetmez/geri yüklemez;
   yalnız master fader'ını.
 

@@ -73,6 +73,10 @@ public:
 
     std::function<void (int param, float value, bool gestureEnd)> onParam;
 
+    /// Right-click on a knob: the owner shows that parameter's automation
+    /// lane (ADR 0124). Unset: a right-click does nothing.
+    std::function<void (int param)> onAutomate;
+
     /// A click anywhere on the card, its knobs included: the owner selects
     /// it, and DELETE then removes this device rather than the track.
     std::function<void()> onSelect;

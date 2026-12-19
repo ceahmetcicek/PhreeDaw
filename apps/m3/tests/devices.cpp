@@ -1788,7 +1788,7 @@ PHREE_TEST (midi_fx_full_chain_and_arp_round_trip_through_the_project_file)
 
     // A v25 file predates the MIDI effect chain (v26): it loads, with none.
     auto legacy = first;
-    const std::string currentVersion = "\"schemaVersion\": 28";
+    const std::string currentVersion = "\"schemaVersion\": 29";
     const auto versionAt = legacy.find (currentVersion);
     REQUIRE (versionAt != std::string::npos);
     legacy.replace (versionAt, currentVersion.size(), "\"schemaVersion\": 25");

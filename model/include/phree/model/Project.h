@@ -84,6 +84,10 @@ struct AutomationPoint
 
     Parameters: "volume" (dB, minTrackGainDb..maxTrackGainDb) and "pan"
     (-1..+1). At most one lane per parameter per track.
+
+    The master (ADR 0124) takes lanes too, on masterTrackId: "volume" (the
+    master fader, same range) and its devices' "insert:<id>:<param>". It has
+    no pan, sampler or instrument, so those lanes are refused there.
 */
 struct AutomationLane
 {
@@ -103,6 +107,10 @@ inline constexpr std::size_t maxAutomationPoints = 65536;
 /// A lane parameter name: "volume", "pan", or a device path (ADR 0057/0072/
 /// 0073). The same names are used by MIDI CC bindings (ADR 0083).
 [[nodiscard]] bool isValidAutomationParameter (std::string_view parameter) noexcept;
+
+/// The parameters a master lane may automate (ADR 0124): "volume" and
+/// "insert:<id>:<param>".
+[[nodiscard]] bool isValidMasterAutomationParameter (std::string_view parameter) noexcept;
 
 /**
     One MIDI controller binding (ADR 0083, schema v20): a controller number
@@ -527,7 +535,8 @@ public:
 
     /// The master channel (ADR 0123): a group-kind track with id masterTrackId
     /// whose inserts and strip process the whole mix before the master fader.
-    /// Only its inserts, insertGroups and strip are ever set.
+    /// Only its inserts, insertGroups, strip and automation lanes (ADR 0124)
+    /// are ever set.
     [[nodiscard]] const Track& masterTrack() const noexcept { return master_; }
 
     /// Tracks in creation order.
@@ -778,6 +787,7 @@ private:
     [[nodiscard]] bool setSampleRate (double hz) noexcept;
 
     // Automation (ADR 0034). All validate with isValid (AutomationLane).
+    // masterTrackId is accepted for the master's own lanes (ADR 0124).
     [[nodiscard]] bool addAutomationLane (TrackId, AutomationLane lane);    // one per parameter
     [[nodiscard]] bool removeAutomationLane (TrackId, AutomationId);
     [[nodiscard]] bool setAutomationLane (TrackId, AutomationLane lane);    // replace by id

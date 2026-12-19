@@ -1469,6 +1469,12 @@ bool isValidAutomationParameter (std::string_view parameter) noexcept
     return device && parameter.size() <= 200;
 }
 
+bool isValidMasterAutomationParameter (std::string_view parameter) noexcept
+{
+    return isValidAutomationParameter (parameter)
+        && (parameter == "volume" || parameter.rfind ("insert:", 0) == 0);
+}
+
 bool isValid (const AutomationLane& lane) noexcept
 {
     if (lane.id == 0 || ! isValidAutomationParameter (lane.parameter)
@@ -1529,19 +1535,34 @@ bool isValid (const std::vector<MidiCCBinding>& bindings) noexcept
 
 bool Project::addAutomationLane (TrackId trackId, AutomationLane lane)
 {
-    const auto tit = trackIndex_.find (trackId);
+    Track* target = deviceTrack (trackId);
 
-    if (tit == trackIndex_.end() || ! isValid (lane))
+    if (target == nullptr || ! isValid (lane))
         return false;
 
-    // Lane ids are unique project-wide; one lane per parameter per track.
-    for (const auto& track : tracks_)
+    if (trackId == masterTrackId && ! isValidMasterAutomationParameter (lane.parameter))
+        return false;
+
+    // Lane ids are unique project-wide, the master's included; one lane per
+    // parameter per track.
+    const auto clashes = [&] (const Track& track)
+    {
         for (const auto& existing : track.automationLanes)
             if (existing.id == lane.id
                 || (track.id == trackId && existing.parameter == lane.parameter))
-                return false;
+                return true;
 
-    auto& lanes = tracks_[tit->second].automationLanes;
+        return false;
+    };
+
+    if (clashes (master_))
+        return false;
+
+    for (const auto& track : tracks_)
+        if (clashes (track))
+            return false;
+
+    auto& lanes = target->automationLanes;
     const auto pos = std::lower_bound (lanes.begin(), lanes.end(), lane.id,
                                        [] (const AutomationLane& l, AutomationId id) { return l.id < id; });
     lanes.insert (pos, std::move (lane));
@@ -1550,23 +1571,23 @@ bool Project::addAutomationLane (TrackId trackId, AutomationLane lane)
 
 bool Project::removeAutomationLane (TrackId trackId, AutomationId laneId)
 {
-    const auto tit = trackIndex_.find (trackId);
+    Track* target = deviceTrack (trackId);
 
-    if (tit == trackIndex_.end())
+    if (target == nullptr)
         return false;
 
-    auto& lanes = tracks_[tit->second].automationLanes;
+    auto& lanes = target->automationLanes;
     return std::erase_if (lanes, [laneId] (const AutomationLane& l) { return l.id == laneId; }) > 0;
 }
 
 bool Project::setAutomationLane (TrackId trackId, AutomationLane lane)
 {
-    const auto tit = trackIndex_.find (trackId);
+    Track* target = deviceTrack (trackId);
 
-    if (tit == trackIndex_.end() || ! isValid (lane))
+    if (target == nullptr || ! isValid (lane))
         return false;
 
-    for (auto& existing : tracks_[tit->second].automationLanes)
+    for (auto& existing : target->automationLanes)
     {
         if (existing.id != lane.id)
             continue;
@@ -1613,10 +1634,10 @@ Project withRewrittenMedia (Project project,
 
         for (auto& insert : track.inserts)
             insert.state = insertState (insert);
+    }
 
     for (auto& insert : project.master_.inserts)
         insert.state = insertState (insert);
-    }
 
     for (auto& snapshot : project.snapshots_)
         for (auto& track : snapshot.tracks)

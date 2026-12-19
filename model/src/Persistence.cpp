@@ -56,7 +56,9 @@ namespace
 /// optional per-track "insertGroups" text; older chains have no groups.
 /// Version 28 added the optional root "master" object (ADR 0123): the master's
 /// insert chain, device groups and strip; older projects have none.
-constexpr std::uint64_t kSchemaVersion = 28;
+/// Version 29 added optional "automation" inside "master" (ADR 0124): the
+/// master's own lanes; older projects have none.
+constexpr std::uint64_t kSchemaVersion = 29;
 constexpr std::uint64_t kOldestReadableVersion = 1;
 
 std::string numberStr (double value)
@@ -1042,6 +1044,94 @@ void writeDevices (std::string& out, const Track& track, const std::string& inde
     out += "\n" + indent + "},\n";
 }
 
+/// `"automation": [...]` at `indent`, ending ",\n": points as [sample,
+/// value, 0 = step | 1 = linear]. Tracks (v10) and the master (v29).
+void writeAutomation (std::string& out, const std::vector<AutomationLane>& lanes,
+                      const std::string& indent)
+{
+    out += indent + "\"automation\": [";
+
+    for (std::size_t li = 0; li < lanes.size(); ++li)
+    {
+        const auto& lane = lanes[li];
+        out += li == 0 ? "\n" : ",\n";
+        out += indent + "  { \"id\": " + std::to_string (lane.id) + ", \"parameter\": \""
+             + json::escape (lane.parameter) + "\", \"points\": [";
+
+        for (std::size_t pi = 0; pi < lane.points.size(); ++pi)
+        {
+            const auto& p = lane.points[pi];
+            out += std::string (pi == 0 ? "[" : ", [") + std::to_string (p.sample) + ", "
+                 + numberStr (p.value)
+                 + (p.interpolation == AutomationInterpolation::Step ? ", 0]" : ", 1]");
+        }
+
+        out += "] }";
+    }
+
+    out += lanes.empty() ? "],\n" : "\n" + indent + "],\n";
+}
+
+/// Reads `owner`'s "automation" array (a track's, or the master's). Each lane
+/// comes with its "where" for the caller's refusal message. False with
+/// `error` on a malformed lane.
+bool readAutomation (const json::Value& owner, const std::string& ownerWhere,
+                     std::vector<std::pair<AutomationLane, std::string>>& out, std::string& error)
+{
+    const json::Value* lanes = nullptr;
+
+    if (! readArray (owner, "automation", ownerWhere, lanes, error))
+        return false;
+
+    for (std::size_t li = 0; li < lanes->array.size(); ++li)
+    {
+        const auto& node = lanes->array[li];
+        const std::string where = ownerWhere + " automation[" + std::to_string (li) + "]";
+        AutomationLane lane;
+        const json::Value* points = nullptr;
+
+        if (node.type != json::Type::Object)
+        {
+            error = where + " must be an object";
+            return false;
+        }
+
+        if (! readUint (node, "id", where, lane.id, error)
+            || ! readString (node, "parameter", where, lane.parameter, error)
+            || ! readArray (node, "points", where, points, error))
+            return false;
+
+        if (points->array.size() > maxAutomationPoints)
+        {
+            error = where + " has too many points";
+            return false;
+        }
+
+        for (const auto& entry : points->array)
+        {
+            const bool shapeOk = entry.type == json::Type::Array && entry.array.size() == 3
+                && entry.array[0].type == json::Type::Number && entry.array[0].isInteger
+                && entry.array[1].type == json::Type::Number
+                && entry.array[2].type == json::Type::Number && entry.array[2].isInteger
+                && (entry.array[2].integer == 0 || entry.array[2].integer == 1);
+
+            if (! shapeOk)
+            {
+                error = where + " points must be [sample, value, 0|1]";
+                return false;
+            }
+
+            lane.points.push_back ({ entry.array[0].integer, entry.array[1].number,
+                                     entry.array[2].integer == 0 ? AutomationInterpolation::Step
+                                                                 : AutomationInterpolation::Linear });
+        }
+
+        out.emplace_back (std::move (lane), where);
+    }
+
+    return true;
+}
+
 } // namespace
 
 std::string serialise (const Project& project)
@@ -1063,13 +1153,19 @@ std::string serialise (const Project& project)
     out += "  \"sampleRate\": " + numberStr (project.sampleRate()) + ",\n";
     out += "  \"masterGainDb\": " + numberStr (project.masterGainDb()) + ",\n";
 
-    // Master devices (v28, ADR 0123): only when there are any, so a project
-    // without them keeps the v27 shape apart from the version.
+    // Master devices (v28, ADR 0123) and lanes (v29, ADR 0124): only when
+    // there are any, so a project without them keeps the v27 shape apart from
+    // the version; "automation" only when the master has lanes.
     if (const Track& master = project.masterTrack();
-        ! master.inserts.empty() || ! master.insertGroups.empty() || master.strip != ChannelStrip {})
+        ! master.inserts.empty() || ! master.insertGroups.empty() || master.strip != ChannelStrip {}
+        || ! master.automationLanes.empty())
     {
         out += "  \"master\": {\n";
         writeDevices (out, master, "    ");
+
+        if (! master.automationLanes.empty())
+            writeAutomation (out, master.automationLanes, "    ");
+
         out.resize (out.size() - 2);   // the last ",\n"
         out += "\n  },\n";
     }
@@ -1135,28 +1231,8 @@ std::string serialise (const Project& project)
 
             out += track.sends.empty() ? "],\n" : " ],\n";
 
-            // Automation lanes: points as [sample, value, 0 = step | 1 = linear].
-            out += "      \"automation\": [";
-
-            for (std::size_t li = 0; li < track.automationLanes.size(); ++li)
-            {
-                const auto& lane = track.automationLanes[li];
-                out += li == 0 ? "\n" : ",\n";
-                out += "        { \"id\": " + std::to_string (lane.id) + ", \"parameter\": \""
-                     + json::escape (lane.parameter) + "\", \"points\": [";
-
-                for (std::size_t pi = 0; pi < lane.points.size(); ++pi)
-                {
-                    const auto& p = lane.points[pi];
-                    out += std::string (pi == 0 ? "[" : ", [") + std::to_string (p.sample) + ", "
-                         + numberStr (p.value)
-                         + (p.interpolation == AutomationInterpolation::Step ? ", 0]" : ", 1]");
-                }
-
-                out += "] }";
-            }
-
-            out += track.automationLanes.empty() ? "],\n" : "\n      ],\n";
+            // Automation lanes (v10).
+            writeAutomation (out, track.automationLanes, "      ");
 
             writeDevices (out, track, "      ");
 
@@ -1820,60 +1896,17 @@ std::optional<Project> deserialise (const std::string& document, std::string& er
         // Automation lanes arrived in schemaVersion 10.
         if (version->integer >= 10)
         {
-            const json::Value* lanes = nullptr;
+            std::vector<std::pair<AutomationLane, std::string>> lanes;
 
-            if (! readArray (trackNode, "automation", trackWhere, lanes, error))
+            if (! readAutomation (trackNode, trackWhere, lanes, error))
                 return std::nullopt;
 
-            for (std::size_t li = 0; li < lanes->array.size(); ++li)
-            {
-                const auto& node = lanes->array[li];
-                const std::string where = trackWhere + " automation[" + std::to_string (li) + "]";
-                AutomationLane lane;
-                const json::Value* points = nullptr;
-
-                if (node.type != json::Type::Object)
-                {
-                    error = where + " must be an object";
-                    return std::nullopt;
-                }
-
-                if (! readUint (node, "id", where, lane.id, error)
-                    || ! readString (node, "parameter", where, lane.parameter, error)
-                    || ! readArray (node, "points", where, points, error))
-                    return std::nullopt;
-
-                if (points->array.size() > maxAutomationPoints)
-                {
-                    error = where + " has too many points";
-                    return std::nullopt;
-                }
-
-                for (const auto& entry : points->array)
-                {
-                    const bool shapeOk = entry.type == json::Type::Array && entry.array.size() == 3
-                        && entry.array[0].type == json::Type::Number && entry.array[0].isInteger
-                        && entry.array[1].type == json::Type::Number
-                        && entry.array[2].type == json::Type::Number && entry.array[2].isInteger
-                        && (entry.array[2].integer == 0 || entry.array[2].integer == 1);
-
-                    if (! shapeOk)
-                    {
-                        error = where + " points must be [sample, value, 0|1]";
-                        return std::nullopt;
-                    }
-
-                    lane.points.push_back ({ entry.array[0].integer, entry.array[1].number,
-                                             entry.array[2].integer == 0 ? AutomationInterpolation::Step
-                                                                         : AutomationInterpolation::Linear });
-                }
-
+            for (auto& [lane, where] : lanes)
                 if (! project.addAutomationLane (track.id, std::move (lane)))
                 {
                     error = where + " is invalid (parameter, order, range or duplicate)";
                     return std::nullopt;
                 }
-            }
         }
 
         // Insert chains arrived in schemaVersion 12.
@@ -1917,6 +1950,22 @@ std::optional<Project> deserialise (const std::string& document, std::string& er
             {
                 error = "master devices are invalid (insert id, key or state size)";
                 return std::nullopt;
+            }
+
+            // The master's own lanes (v29, ADR 0124): optional.
+            if (version->integer >= 29 && masterNode->find ("automation") != nullptr)
+            {
+                std::vector<std::pair<AutomationLane, std::string>> lanes;
+
+                if (! readAutomation (*masterNode, "master", lanes, error))
+                    return std::nullopt;
+
+                for (auto& [lane, where] : lanes)
+                    if (! project.addAutomationLane (masterTrackId, std::move (lane)))
+                    {
+                        error = where + " is invalid (parameter, order, range or duplicate)";
+                        return std::nullopt;
+                    }
             }
         }
 

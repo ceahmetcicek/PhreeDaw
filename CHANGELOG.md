@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Added
+
+- Master automation (ADR 0124, schema v29): right-click the MASTER header →
+  Automation shows a lane for the master fader or any master device
+  parameter on the MASTER row, edited like a track's lane (click to add,
+  drag, right-click or double-click to delete, SHIFT+drag to draw). The
+  volume lane follows its envelope sample by sample; device lanes use the
+  same 64-sample steps as track device lanes. Lanes are saved inside the
+  root `master` object; older files load unchanged.
+- Right-click a knob on a device card to show that parameter's automation
+  lane, on a track or on the master.
+
 ### Fixed
 
 - A launch no longer leaves an empty `UntitledN` folder in

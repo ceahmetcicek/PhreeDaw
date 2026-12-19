@@ -215,7 +215,8 @@ public:
 
     /// Message thread, lock free: the master fader's GainNode target. The
     /// owner moves it while the fader is dragged and applies SetMasterGain to
-    /// the model on release (ADR 0069).
+    /// the model on release (ADR 0069). Ignored while the master's volume
+    /// is automated (ADR 0124): the lane carries the level then.
     void setMasterGainDb (double db) noexcept;
 
     /// Message thread, lock free. Mute/solo without a rebuild: the fader goes
@@ -402,6 +403,11 @@ private:
     engine::Transport transport_;
     graph::AudioGraph graph_;
     dsp::GainNode* master_ = nullptr;   // owned by graph_; the master fader
+
+    // Master volume automation (ADR 0124): after the fader, which then holds
+    // unity, like a track's volume lane (ADR 0034). Null without a lane.
+    AutomationNode* masterAutomation_ = nullptr;   // owned by graph_
+    bool masterVolumeAutomated_ = false;
     std::vector<Track> tracks_;
     std::int64_t lengthSamples_ = 0;
 

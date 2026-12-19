@@ -677,6 +677,19 @@ private:
     /// One insert edit: 1 editor, 2 bypass, 3 up, 4 down, 5 remove.
     void detailInsertAction (int insertIndex, int action);
     void detailInsertParam (int insertIndex, int param, float value, bool gestureEnd);
+
+    /// Right-click on an insert card's knob (ADR 0124): show that parameter's
+    /// lane on the device's track, or on the master's row.
+    void detailInsertAutomate (int insertIndex, int param);
+
+    /// Right-click on the MASTER header (ADR 0124): its automation lanes.
+    void showMasterMenu();
+
+    /// One submenu per insert of `track` with its automatable parameters;
+    /// each item's lane name is appended to `paramLanes`, its id is 6000 +
+    /// that index. Never creates a plugin host.
+    void addInsertLaneMenus (juce::PopupMenu& automation, const model::Track& track,
+                             const std::string& shown, std::vector<std::string>& paramLanes);
     /// A sample dropped on the detail strip (ADR 0080): the selected track
     /// becomes a sampler of that file, so the notes written for it play it.
     void loadSampleIntoDevice (const juce::File&);

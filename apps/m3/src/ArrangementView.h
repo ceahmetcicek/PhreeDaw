@@ -196,6 +196,11 @@ public:
     void setMasterSelected (bool selected);
     std::function<void()> onMasterSelected;
 
+    /// Right-click on the MASTER header (ADR 0124): the owner shows the
+    /// master's menu (its automation lanes). The master's lane is shown and
+    /// edited with setAutomationShown (model::masterTrackId, ...).
+    std::function<void()> onMasterMenu;
+
     /// Header selection (ADR 0067): CTRL+click adds or removes a track,
     /// SHIFT+click takes the rows in between. Project indices, top row
     /// first; holds the selected track whenever there is one.
@@ -455,6 +460,13 @@ private:
         int brushLastX = 0;
         int brushLastY = 0;
     };
+
+    /// The master's automation lane (ADR 0124) is row `masterRow` in the
+    /// lane helpers below; every other row is a project track index.
+    static constexpr int masterRow = -2;
+    [[nodiscard]] model::TrackId rowTrackId (int track) const;
+    void paintAutomationLane (juce::Graphics&, const juce::Rectangle<int>& lane, int track,
+                              const juce::Rectangle<int>& damage) const;
 
     [[nodiscard]] juce::Rectangle<int> laneRect (int track) const;
     [[nodiscard]] const model::AutomationLane* laneFor (int track, const std::string& parameter) const;

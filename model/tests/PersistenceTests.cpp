@@ -93,7 +93,7 @@ PHREE_TEST (time_signature_is_versioned_and_validated)
     REQUIRE (v2->timeSignature() == (TimeSignature { 7, 8 }));
 
     const std::string bytes = serialise (*v2);
-    REQUIRE_MSG (bytes.find ("\"schemaVersion\": 28") != std::string::npos,
+    REQUIRE_MSG (bytes.find ("\"schemaVersion\": 29") != std::string::npos,
                  "v28 is the current writer version");
     REQUIRE_MSG (bytes.find ("\"timeSignature\"") != std::string::npos,
                  "the meter must be written");
@@ -106,7 +106,7 @@ PHREE_TEST (time_signature_is_versioned_and_validated)
     const auto v1 = deserialise (R"({ "schemaVersion": 1, "tempo": 120, "tracks": [] })", error);
     REQUIRE_MSG (v1.has_value(), "v1 must still load: " << error);
     REQUIRE (v1->timeSignature() == (TimeSignature { 4, 4 }));
-    REQUIRE (serialise (*v1).find ("\"schemaVersion\": 28") != std::string::npos);
+    REQUIRE (serialise (*v1).find ("\"schemaVersion\": 29") != std::string::npos);
 
     // v2 requires the field; v1 may carry an explicit valid meter.
     const auto missing = deserialise (
@@ -360,7 +360,7 @@ PHREE_TEST (markers_are_schema_v5_and_round_trip)
     REQUIRE_EQ (project.markers()[1].id, MarkerId { 2 });
 
     const auto bytes = serialise (project);
-    REQUIRE (bytes.find ("\"schemaVersion\": 28") != std::string::npos);
+    REQUIRE (bytes.find ("\"schemaVersion\": 29") != std::string::npos);
     REQUIRE (bytes.find ("\"markers\"") != std::string::npos);
 
     const auto loaded = deserialise (bytes, error);
@@ -495,7 +495,7 @@ PHREE_TEST (plugin_state_is_schema_v7_and_round_trips)
     REQUIRE (project.findTrack (1)->pluginState == state);
 
     const auto bytes = serialise (project);
-    REQUIRE_MSG (bytes.find ("\"schemaVersion\": 28") != std::string::npos, bytes);
+    REQUIRE_MSG (bytes.find ("\"schemaVersion\": 29") != std::string::npos, bytes);
     REQUIRE (bytes.find ("\"pluginState\"") != std::string::npos);
 
     const auto loaded = deserialise (bytes, error);
@@ -712,7 +712,7 @@ PHREE_TEST (clip_warp_is_schema_v14_validated_and_undoable)
         "patterns": [], "markers": [], "audioFiles": [] })", error);
     REQUIRE_MSG (v13.has_value(), "v13 must load: " << error);
     REQUIRE (v13->findClip (1)->warp == ClipWarp {});
-    REQUIRE (serialise (*v13).find ("\"schemaVersion\": 28") != std::string::npos);
+    REQUIRE (serialise (*v13).find ("\"schemaVersion\": 29") != std::string::npos);
 
     Project project = projectWithEmptyTrack();
     UndoStack stack;
@@ -1209,7 +1209,7 @@ PHREE_TEST (channel_strip_is_schema_v19_and_validated)
     REQUIRE (! v18->tracks()[0].strip.eq.on);
     REQUIRE (! v18->tracks()[0].strip.comp.on);
     REQUIRE (v18->tracks()[0].strip.eq.state.empty());
-    REQUIRE (serialise (*v18).find ("\"schemaVersion\": 28") != std::string::npos);
+    REQUIRE (serialise (*v18).find ("\"schemaVersion\": 29") != std::string::npos);
 
     // v19 writes and reads both devices: on flags and opaque state.
     Project project;
@@ -1296,7 +1296,7 @@ PHREE_TEST (midi_cc_bindings_are_schema_v20_and_validated)
     })", error);
     REQUIRE_MSG (v19.has_value(), "v19 track without midiCC must load: " << error);
     REQUIRE (v19->tracks()[0].midiCCBindings.empty());
-    REQUIRE (serialise (*v19).find ("\"schemaVersion\": 28") != std::string::npos);
+    REQUIRE (serialise (*v19).find ("\"schemaVersion\": 29") != std::string::npos);
 
     // v20 writes and reads the list: controller -> lane parameter.
     Project project;
@@ -1372,7 +1372,7 @@ PHREE_TEST (snapshot_is_schema_v21_and_validated)
     })", error);
     REQUIRE_MSG (v20.has_value(), "v20 without snapshots must load: " << error);
     REQUIRE (v20->snapshots().empty());
-    REQUIRE (serialise (*v20).find ("\"schemaVersion\": 28") != std::string::npos);
+    REQUIRE (serialise (*v20).find ("\"schemaVersion\": 29") != std::string::npos);
     REQUIRE (serialise (*v20).find ("\"snapshots\": []") != std::string::npos);
 
     // v21 writes and reads snapshots: master fader, routing, sends, the insert
@@ -1552,7 +1552,7 @@ PHREE_TEST (track_midi_fx_is_schema_v26_and_undoable)
 
     std::string error;
     const auto bytes = serialise (project);
-    REQUIRE (bytes.find ("\"schemaVersion\": 28") != std::string::npos);
+    REQUIRE (bytes.find ("\"schemaVersion\": 29") != std::string::npos);
     const auto loaded = deserialise (bytes, error);
     REQUIRE_MSG (loaded.has_value(), error);
     REQUIRE_EQ (loaded->findTrack (1)->midiFx, chain);
@@ -1580,7 +1580,7 @@ PHREE_TEST (audio_track_role_is_schema_v24)
 
     std::string error;
     const auto bytes = serialise (project);
-    REQUIRE (bytes.find ("\"schemaVersion\": 28") != std::string::npos);
+    REQUIRE (bytes.find ("\"schemaVersion\": 29") != std::string::npos);
     const auto loaded = deserialise (bytes, error);
     REQUIRE_MSG (loaded.has_value(), error);
     REQUIRE (loaded->findTrack (2)->audioTrack);
@@ -1588,7 +1588,7 @@ PHREE_TEST (audio_track_role_is_schema_v24)
 
     // A v23 file sorts its tracks when it loads: no instrument and named Audio.
     auto old = bytes;
-    old.replace (old.find ("\"schemaVersion\": 28"), 19, "\"schemaVersion\": 23");
+    old.replace (old.find ("\"schemaVersion\": 29"), 19, "\"schemaVersion\": 23");
     old.erase (old.find ("      \"audioTrack\": true,\n"), 27);
     const auto auto_named = old.find ("\"Vocals\"");
     old.replace (auto_named, 8, "\"Audio 1\"");
@@ -1637,7 +1637,7 @@ PHREE_TEST (old_clip_launch_key_is_ignored_and_not_written_back)
 
     // The clip as a v24 file wrote it, launch props and all.
     auto old = serialise (project);
-    old.replace (old.find ("\"schemaVersion\": 28"), 19, "\"schemaVersion\": 24");
+    old.replace (old.find ("\"schemaVersion\": 29"), 19, "\"schemaVersion\": 24");
     const auto loop = old.find ("\"loop\": { \"enabled\"", old.find ("\"placement\""));
     old.insert (loop, "\"launch\": { \"quantize\": \"bar\", \"legato\": false, \"scene\": 2, "
                       "\"followAction\": \"next\", \"followAfterBeats\": 4.0 },\n");
@@ -1765,7 +1765,7 @@ PHREE_TEST (master_devices_are_schema_v28_undoable_and_unique)
     // A v27 file has no master key and loads with an empty master; a "master"
     // that is not an object is a broken v28 document.
     auto v27 = bytes;
-    v27.replace (v27.find ("\"schemaVersion\": 28"), 19, "\"schemaVersion\": 27");
+    v27.replace (v27.find ("\"schemaVersion\": 29"), 19, "\"schemaVersion\": 27");
     const auto old = deserialise (v27, error);
     REQUIRE_MSG (old.has_value(), error);
     REQUIRE (old->masterTrack().inserts.empty());
@@ -1773,4 +1773,94 @@ PHREE_TEST (master_devices_are_schema_v28_undoable_and_unique)
     auto broken = bytes;
     broken.replace (broken.find ("\"master\": {"), 11, "\"master\": 3, \"x\": {");
     REQUIRE (! deserialise (broken, error).has_value());
+}
+
+PHREE_TEST (master_automation_is_schema_v29_undoable_and_restricted)
+{
+    // ADR 0124: the master's lanes go through the track lane commands on
+    // masterTrackId, live inside the root "master" object, and only "volume"
+    // and the master's device parameters are allowed there.
+    Project project;
+    UndoStack stack;
+    Track track;
+    track.id = 1;
+    track.name = "kick";
+    stack.execute (std::make_unique<AddTrack> (track), project);
+    stack.execute (std::make_unique<AddAutomationLane> (1, AutomationLane { 3, "pan", { { 0, 0.5, AutomationInterpolation::Linear } } }), project);
+
+    // No master lanes: no "automation" in the master, no master key at all.
+    REQUIRE (serialise (project).find ("\"master\"") == std::string::npos);
+
+    const AutomationLane volume { 4, "volume", { { 0, 0.0, AutomationInterpolation::Linear },
+                                                 { 48000, -12.0, AutomationInterpolation::Step } } };
+    stack.execute (std::make_unique<AddAutomationLane> (masterTrackId, volume), project);
+    REQUIRE_EQ (project.masterTrack().automationLanes.size(), (std::size_t) 1);
+    REQUIRE (project.masterTrack().automationLanes.front() == volume);
+    REQUIRE_EQ (project.tracks().size(), (std::size_t) 1);
+
+    // Refused on the master: pan, sampler, instrument parameters, a duplicate
+    // parameter and a lane id a track already uses.
+    for (const auto& refused : { AutomationLane { 5, "pan", {} },
+                                 AutomationLane { 5, "sampler:start", {} },
+                                 AutomationLane { 5, "plugin:3", {} },
+                                 AutomationLane { 5, "volume", {} },
+                                 AutomationLane { 3, "insert:9:mix", {} } })
+    {
+        const auto depth = stack.depth();
+        stack.execute (std::make_unique<AddAutomationLane> (masterTrackId, refused), project);
+        REQUIRE_MSG (stack.depth() == depth, refused.parameter);
+    }
+
+    // ...and a track cannot take a master lane's id either.
+    {
+        const auto depth = stack.depth();
+        stack.execute (std::make_unique<AddAutomationLane> (1, AutomationLane { 4, "volume", {} }), project);
+        REQUIRE_EQ (stack.depth(), depth);
+    }
+
+    const AutomationLane device { 6, "insert:9:mix", { { 100, 0.25, AutomationInterpolation::Linear } } };
+    stack.execute (std::make_unique<AddAutomationLane> (masterTrackId, device), project);
+    REQUIRE_EQ (project.masterTrack().automationLanes.size(), (std::size_t) 2);
+
+    auto moved = volume;
+    moved.points.back().value = -24.0;
+    stack.execute (std::make_unique<SetAutomationLane> (masterTrackId, moved), project);
+    REQUIRE (project.masterTrack().automationLanes.front() == moved);
+
+    // Saved inside "master" and reloaded exactly, with no devices on it.
+    std::string error;
+    const auto bytes = serialise (project);
+    const auto masterAt = bytes.find ("\"master\": {");
+    REQUIRE (masterAt != std::string::npos);
+    REQUIRE (bytes.find ("\"automation\"", masterAt) < bytes.find ("\"loop\"", masterAt));
+    const auto reloaded = deserialise (bytes, error);
+    REQUIRE_MSG (reloaded.has_value(), error);
+    REQUIRE (*reloaded == project);
+    REQUIRE_EQ (serialise (*reloaded), bytes);
+
+    // A v28 reader's file: master lanes are not part of v28, so they are not
+    // read (the key was not defined then), and the devices still load.
+    auto v28 = bytes;
+    v28.replace (v28.find ("\"schemaVersion\": 29"), 19, "\"schemaVersion\": 28");
+    const auto old = deserialise (v28, error);
+    REQUIRE_MSG (old.has_value(), error);
+    REQUIRE (old->masterTrack().automationLanes.empty());
+
+    // A broken master lane (pan) in a v29 file is refused, not dropped.
+    auto broken = bytes;
+    broken.replace (broken.find ("\"parameter\": \"volume\""), 22, "\"parameter\": \"pan\"    ");
+    REQUIRE (! deserialise (broken, error).has_value());
+
+    // Undo walks the master's lanes back to none; the track's lane stays.
+    REQUIRE (stack.undo (project));
+    REQUIRE (stack.undo (project));
+    REQUIRE (stack.undo (project));
+    REQUIRE (project.masterTrack().automationLanes.empty());
+    REQUIRE_EQ (project.findTrack (1)->automationLanes.size(), (std::size_t) 1);
+    REQUIRE (serialise (project).find ("\"master\"") == std::string::npos);
+
+    // Remove goes through the same command.
+    stack.execute (std::make_unique<AddAutomationLane> (masterTrackId, volume), project);
+    stack.execute (std::make_unique<RemoveAutomationLane> (masterTrackId, 4), project);
+    REQUIRE (project.masterTrack().automationLanes.empty());
 }

@@ -192,6 +192,8 @@ public:
     std::function<void (int)> onRemoveInsert;
     /// A device knob moved (gestureEnd false while dragging, true at the end).
     std::function<void (int insert, int param, float value, bool gestureEnd)> onInsertParam;
+    /// Right-click on an insert card's knob (ADR 0124): show its lane.
+    std::function<void (int insert, int param)> onInsertAutomate;
     /// A stock effect's Preset button was clicked (index into State::inserts).
     std::function<void (int insert)> onInsertPresetMenu;
     /// The < > arrows on the Sampler card (-1 / +1).

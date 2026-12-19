@@ -350,8 +350,20 @@ bool ArrangementPlayer::build (const model::Project& project,
     // fans out to the track's output and to one GainNode per send. AudioGraph
     // sums and PDC-aligns every group and return input.
 
+    // Master volume lane (ADR 0124): while it has points the fader holds
+    // unity and an AutomationNode after it carries the level, exactly as a
+    // track's volume lane does. Without one nothing changes, bit for bit.
+    std::vector<model::AutomationPoint> masterVolume;
+
+    for (const auto& lane : project.masterTrack().automationLanes)
+        if (lane.parameter == "volume" && ! lane.points.empty())
+            masterVolume = lane.points;
+
+    masterVolumeAutomated_ = ! masterVolume.empty();
+
     auto master = std::make_unique<dsp::GainNode>();
-    master->setGainDb ((float) project.masterGainDb());   // master fader (ADR 0069)
+    master->setGainDb (masterVolumeAutomated_ ? 0.0f
+                                              : (float) project.masterGainDb());   // master fader (ADR 0069)
     master->setPan (0.0f);
 
     master_ = master.get();
@@ -359,6 +371,21 @@ bool ArrangementPlayer::build (const model::Project& project,
 
     if (masterId == graph::AudioGraph::invalidNode)
         return false;
+
+    graph::NodeId masterOut = masterId;
+
+    if (masterVolumeAutomated_)
+    {
+        auto automation = std::make_unique<AutomationNode> (std::move (masterVolume),
+                                                            std::vector<model::AutomationPoint> {});
+        masterAutomation_ = automation.get();
+        const graph::NodeId autoId = graph_.addNode (std::move (automation));
+
+        if (autoId == graph::AudioGraph::invalidNode || ! graph_.connect (masterId, autoId))
+            return false;
+
+        masterOut = autoId;
+    }
 
     // Master devices (ADR 0123): the mix -> inserts -> [strip] -> master
     // fader, built like a bus's chain. The first node is where every track
@@ -743,7 +770,7 @@ bool ArrangementPlayer::build (const model::Project& project,
         }
     }
 
-    graph_.setMasterNode (masterId);
+    graph_.setMasterNode (masterOut);
     graph_.prepare (sampleRate_, maxBlockSize_);
 
     transport_.setPosition (0);
@@ -804,6 +831,9 @@ void ArrangementPlayer::resumePlaying (std::int64_t sample, const Handover& hand
     freewheel_ = target > lengthSamples_;
     nodeClock_ = target;
     liveTail_ = 0;
+
+    if (masterAutomation_ != nullptr)
+        masterAutomation_->setPosition (target);
 
     // As resetSamplers, without allNotesOff: new nodes have nothing sounding and
     // carried ones are meant to keep what they have.
@@ -914,7 +944,7 @@ void ArrangementPlayer::setTrackGainDb (model::TrackId id, double db) noexcept
 
 void ArrangementPlayer::setMasterGainDb (double db) noexcept
 {
-    if (master_ == nullptr || ! model::isValidTrackGainDb (db))
+    if (master_ == nullptr || masterVolumeAutomated_ || ! model::isValidTrackGainDb (db))
         return;
 
     master_->setGainDb ((float) db);
@@ -985,6 +1015,9 @@ void ArrangementPlayer::resetSamplers (std::int64_t sample) noexcept
     // The node clock follows the nodes wherever they are reparked; live notes
     // are scheduled against it, so it must never drift from them.
     nodeClock_ = sample;
+
+    if (masterAutomation_ != nullptr)
+        masterAutomation_->setPosition (sample);
 
     for (auto& track : tracks_)
     {

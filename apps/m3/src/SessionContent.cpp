@@ -1264,6 +1264,22 @@ std::unique_ptr<model::Command> makeSampleRateChange (const model::Project& proj
         }
     }
 
+    // The master's lanes (ADR 0124) are timeline positions too.
+    for (const auto& lane : project.masterTrack().automationLanes)
+    {
+        auto scaled = lane;
+        std::int64_t previous = -1;
+
+        for (auto& point : scaled.points)
+        {
+            point.sample = std::max (scale (point.sample), previous + 1);
+            previous = point.sample;
+        }
+
+        if (scaled != lane)
+            steps.push_back (std::make_unique<model::SetAutomationLane> (model::masterTrackId, scaled));
+    }
+
     for (const auto& marker : project.markers())
     {
         auto scaled = marker;
@@ -1399,6 +1415,22 @@ std::unique_ptr<model::Command> makeTempoChange (const model::Project& project, 
             if (scaled != lane)
                 steps.push_back (std::make_unique<model::SetAutomationLane> (track.id, scaled));
         }
+    }
+
+    // The master's lanes (ADR 0124) are timeline positions too.
+    for (const auto& lane : project.masterTrack().automationLanes)
+    {
+        auto scaled = lane;
+        std::int64_t previous = -1;
+
+        for (auto& point : scaled.points)
+        {
+            point.sample = std::max (scale (point.sample), previous + 1);
+            previous = point.sample;
+        }
+
+        if (scaled != lane)
+            steps.push_back (std::make_unique<model::SetAutomationLane> (model::masterTrackId, scaled));
     }
 
     for (const auto& marker : project.markers())

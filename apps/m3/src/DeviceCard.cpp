@@ -122,6 +122,41 @@ void DeviceCard::PowerButton::paintButton (juce::Graphics& g, bool highlighted, 
     }
 }
 
+namespace
+{
+    /// A rotary knob whose right-click is a request (show the parameter's
+    /// automation), never the start of a drag that would move the value.
+    struct CellKnob final : public juce::Slider
+    {
+        std::function<void()> onRightClick;
+
+        void mouseDown (const juce::MouseEvent& event) override
+        {
+            if (event.mods.isPopupMenu())
+            {
+                if (onRightClick != nullptr)
+                    onRightClick();
+
+                return;
+            }
+
+            juce::Slider::mouseDown (event);
+        }
+
+        void mouseDrag (const juce::MouseEvent& event) override
+        {
+            if (! event.mods.isPopupMenu())
+                juce::Slider::mouseDrag (event);
+        }
+
+        void mouseUp (const juce::MouseEvent& event) override
+        {
+            if (! event.mods.isPopupMenu())
+                juce::Slider::mouseUp (event);
+        }
+    };
+}
+
 /// One parameter: a knob, a toggle or a selector, with its name and value.
 struct DeviceCard::Cell final : public juce::Component
 {
@@ -164,6 +199,11 @@ struct DeviceCard::Cell final : public juce::Component
             knob.setWantsKeyboardFocus (false);
             knob.onValueChange = [this] { report (false); };
             knob.onDragEnd = [this] { report (true); };
+            knob.onRightClick = [this]
+            {
+                if (card.onAutomate)
+                    card.onAutomate (param);
+            };
             addAndMakeVisible (knob);
 
             value.setFont (theme::font (10.5f));
@@ -288,7 +328,7 @@ struct DeviceCard::Cell final : public juce::Component
     int param;
     const phly::core::ParamDescriptor& desc;
     juce::Label label, value;
-    juce::Slider knob;
+    CellKnob knob;
     juce::TextButton toggle;
     juce::ComboBox choice;
     int lastIndex = -1;
